@@ -1,5 +1,5 @@
-./dataset
-./dataset_sources
+dataset/
+dataset_sources/
 
 .venv/
 __pycache__/
