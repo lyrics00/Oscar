@@ -7,7 +7,7 @@ __pycache__/
 .DS_Store
 
 # downloaded model checkpoints (auto-download on first run)
-*.pt
+
 
 # per-script debug output images
 output/

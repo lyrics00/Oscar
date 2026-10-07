@@ -40,7 +40,7 @@ def main():
     image = grabcut.capture_image()
     print("Image captured successfully.")
 
-    model = YOLO("yolov8n.pt")  # downloads automatically on first run
+    model = YOLO(r"runs/detect/waste_yolo26n/weights/best.pt")  # downloads automatically on first run
     print(f"[debug] model knows {len(model.names)} classes: {list(model.names.values())}")
 
     output_image, detections = detect_objects(image, model)

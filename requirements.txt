@@ -1,3 +1,7 @@
+# Install CUDA torch FIRST (plain `pip install ultralytics` pulls the CPU build):
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
 opencv-python
 numpy
 ultralytics
+transformers
+pillow
