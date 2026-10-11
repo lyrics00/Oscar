@@ -10,7 +10,7 @@ Sources used:
   (class + many x,y points), converted to bounding boxes here (min/max of
   the polygon). BIODEGRADABLE->food_waste, CARDBOARD->cardboard. PLASTIC is
   generic (bottles, jugs, bags, clamshells, tubs...), so run
-  relabel_plastic.py first: it sorts each PLASTIC box into plastic_bottle /
+  training.relabel_plastic first: it sorts each PLASTIC box into plastic_bottle /
   plastic_bag / plastic_container with zero-shot CLIP and drops cluttered
   images, tiny/sliver boxes and low-confidence crops (~15% noise remains).
   GLASS/METAL/PAPER dropped, not in our taxonomy.

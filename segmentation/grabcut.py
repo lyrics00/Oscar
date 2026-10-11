@@ -1,19 +1,13 @@
+import os
+import sys
+from pathlib import Path
+
 import cv2
 import numpy as np
-import os
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # lets this file run directly
 
-def capture_image(camera_index=1):
-    camera = cv2.VideoCapture(camera_index)
-    if not camera.isOpened():
-        raise RuntimeError("Could not open camera.")
-    cv2.waitKey(1000)  # let the camera warm up
-    success, image = camera.read()
-    camera.release()
-    cv2.destroyAllWindows()
-    if not success:
-        raise RuntimeError("Could not read image from camera.")
-    return image
+from analysis.object_analysis import capture_image
 
 
 def grabcut_segment(image, margin=0.1, iterations=5):
@@ -126,7 +120,7 @@ def main():
         print(f"area={int(obj['area'])}px, center={obj['center']}")
 
     # Save intermediate stages to disk so they can be inspected without a display
-    out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output", "grabcut")
+    out_dir = os.path.join("output", "grabcut")
     os.makedirs(out_dir, exist_ok=True)
     cv2.imwrite(os.path.join(out_dir, "1_original.png"), image)
     cv2.imwrite(os.path.join(out_dir, "2_mask.png"), fg_mask)

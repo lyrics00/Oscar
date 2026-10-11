@@ -3,6 +3,7 @@ import numpy as np
 import os
 
 
+
 def CannyEdgeDetection(image, low_threshold, high_threshold):
     """
     Perform Canny edge detection on an image.
@@ -87,7 +88,7 @@ def main():
         print(f"area={int(obj['area'])}px, center={obj['center']}")
 
     # Save intermediate stages to disk so they can be inspected without a display
-    out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output", "canny")
+    out_dir = os.path.join("output", "canny")
     os.makedirs(out_dir, exist_ok=True)
     cv2.imwrite(os.path.join(out_dir, "1_original.png"), image)
     cv2.imwrite(os.path.join(out_dir, "2_preprocessed.png"), preprocessed_image)

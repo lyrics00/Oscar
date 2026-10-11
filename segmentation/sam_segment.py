@@ -1,46 +1,40 @@
 """
-Segment the main object using a pretrained Segment Anything (SAM) model
-instead of hand-engineered pixel statistics - isn't thrown off by glare,
-transparency, or thin/complex structure the way canny.py / grabcut.py are.
+Segment the main object with Segment Anything (SAM), which glare,
+transparency and thin structure don't throw off the way canny.py/grabcut.py are.
 
-Setup: `pip install ultralytics` (pulls in torch too). First run
-auto-downloads sam_b.pt (~375MB). Too heavy/slow? Swap for
-FastSAM("FastSAM-s.pt"), ~23MB, same prompt interface, lower quality.
+Setup: `pip install ultralytics`; sam_b.pt (~375MB) downloads on first run.
+FastSAM("FastSAM-s.pt") is a lighter, lower-quality swap.
 """
+
+import os
+import sys
+from pathlib import Path
 
 import cv2
 import numpy as np
-import os
 from ultralytics import SAM
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # lets this file run directly
 
-def capture_image(camera_index=1):
-    camera = cv2.VideoCapture(camera_index)
-    if not camera.isOpened():
-        raise RuntimeError("Could not open camera.")
-    cv2.waitKey(1000)  # let the camera warm up
-    success, image = camera.read()
-    camera.release()
-    cv2.destroyAllWindows()
-    if not success:
-        raise RuntimeError("Could not read image from camera.")
-    return image
+from analysis.object_analysis import capture_image
 
 
-def sam_segment(image, model, margin=0.1):
+def sam_segment(image, model, margin=0.1, box=None):
     """
-    Segment via SAM, prompted with a box over the central portion of the
-    frame (a box disambiguates intended extent better than a single point,
-    which SAM can read as "just this button"). Keeps the largest mask if
-    several come back, and retries once with a center-point prompt if the
-    box prompt returns nothing (happens occasionally even when the object
-    is well inside the box - a low-confidence result filtered internally).
+    Segment via SAM prompted with a box. Pass box=(x0, y0, x1, y1) from a
+    detector to target an object; without one it uses the frame's central
+    region, which only works if the object fills it (SAM otherwise outlines the
+    backdrop). Keeps the largest mask, and retries with a center point if the
+    box returns nothing.
 
-    Returns fg_mask: uint8 array, 255 where SAM predicted the object.
+    Returns a uint8 mask, 255 where SAM predicted the object.
     """
     h, w = image.shape[:2]
-    x0, y0 = int(w * margin), int(h * margin)
-    x1, y1 = int(w * (1 - margin)), int(h * (1 - margin))
+    if box is not None:
+        x0, y0, x1, y1 = (int(v) for v in box)
+    else:
+        x0, y0 = int(w * margin), int(h * margin)
+        x1, y1 = int(w * (1 - margin)), int(h * (1 - margin))
     box = [[x0, y0, x1, y1]]
     results = model(image, bboxes=box, verbose=False)
 
@@ -109,7 +103,7 @@ def main():
         print(f"area={int(obj['area'])}px, center={obj['center']}")
 
     # Save intermediate stages to disk so they can be inspected without a display
-    out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output", "sam")
+    out_dir = os.path.join("output", "sam")
     os.makedirs(out_dir, exist_ok=True)
     cv2.imwrite(os.path.join(out_dir, "1_original.png"), image)
     cv2.imwrite(os.path.join(out_dir, "2_mask.png"), fg_mask)

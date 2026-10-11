@@ -7,9 +7,9 @@ comes from Ultralytics; after every epoch we also print an overall
 training ETA.
 
 Usage (from the project .venv):
-    python train_yolo.py                # full run, early-stops on plateau
-    python train_yolo.py --smoke        # ~1 min sanity check
-    python train_yolo.py --resume       # continue an interrupted run
+    python -m training.train_yolo                # full run, early-stops on plateau
+    python -m training.train_yolo --smoke        # ~1 min sanity check
+    python -m training.train_yolo --resume       # continue an interrupted run
 """
 
 import argparse

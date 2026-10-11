@@ -1,27 +1,24 @@
 """
-Test a pretrained YOLO (COCO, 80 classes) against a live camera shot
-before deciding whether custom training is actually needed. COCO has
-"bottle" but no "plastic bag"/"box"/"container" - this makes that gap
-visible empirically rather than assuming it either way.
-
-Setup: same as sam_segment.py (`pip install ultralytics`). Uses
-yolov8n.pt (~6MB), auto-downloads on first run.
+Run the trained YOLO detector on a live camera shot and save the annotated
+result. Run from the project root: python -m detection.yolo_pretrained_test
 """
 
-import cv2
 import os
+import sys
+from pathlib import Path
+
+import cv2
 from ultralytics import YOLO
 
-import grabcut  # reuse capture_image()
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # lets this file run directly
+
+from analysis.object_analysis import capture_image
 
 
 def detect_objects(image, model, conf=0.25):
     """
-    Run the pretrained detector and return both the annotated image and a
-    plain list of (class_name, confidence, bbox) - conf is deliberately
-    kept low (YOLO's default is often 0.25-0.5) so we can see marginal/
-    low-confidence guesses too, not just the model's most confident calls,
-    since we're trying to find out what it does and doesn't recognize.
+    Run the detector. Returns (annotated image, [(class_name, confidence,
+    xyxy bbox)]). conf is kept low so marginal guesses show up too.
     """
     results = model(image, conf=conf, verbose=False)
     output = results[0].plot()  # ultralytics' own box+label drawing
@@ -37,10 +34,10 @@ def detect_objects(image, model, conf=0.25):
 
 
 def main():
-    image = grabcut.capture_image()
+    image = capture_image()
     print("Image captured successfully.")
 
-    model = YOLO(r"runs/detect/waste_yolo26n/weights/best.pt")  # downloads automatically on first run
+    model = YOLO("runs/detect/waste_yolo26n/weights/best.pt") 
     print(f"[debug] model knows {len(model.names)} classes: {list(model.names.values())}")
 
     output_image, detections = detect_objects(image, model)
@@ -53,7 +50,7 @@ def main():
         print(f"{name} ({confidence:.2f}) bbox=({x1},{y1},{x2},{y2})")
 
     # Save intermediate stages to disk so they can be inspected without a display
-    out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output", "yolo")
+    out_dir = os.path.join("output", "yolo")
     os.makedirs(out_dir, exist_ok=True)
     cv2.imwrite(os.path.join(out_dir, "1_original.png"), image)
     cv2.imwrite(os.path.join(out_dir, "2_output.png"), output_image)
