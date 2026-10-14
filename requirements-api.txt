@@ -1,0 +1,9 @@
+# Cloud/server install: headless OpenCV and CPU torch, plus the web stack.
+fastapi
+uvicorn[standard]
+python-multipart
+opencv-python-headless
+numpy
+ultralytics
+pillow
+rembg[cpu]

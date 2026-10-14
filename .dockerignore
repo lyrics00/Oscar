@@ -1,0 +1,8 @@
+.git
+output
+runs/detect/*/weights/epoch*.pt
+runs/detect/*/weights/last.pt
+*.pt
+!runs/detect/waste_yolo26n/weights/best.pt
+__pycache__
+.venv

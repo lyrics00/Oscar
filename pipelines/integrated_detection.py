@@ -31,13 +31,13 @@ OUT_DIR = Path("output/integrated")
 IGNORE_CLASSES = {"cardboard"}
 
 
-def find_prompt_box(image, meta, images):
+def find_prompt_box(image, meta, images, yolo):
     """
     The box to prompt SAM with: YOLO's most confident non-backdrop detection,
     else the backdrop-difference fallback. Returns None if neither finds
     anything. Records what happened in meta and the debug images.
     """
-    annotated, detections = yolo_pretrained_test.detect_objects(image, YOLO(YOLO_WEIGHTS))
+    annotated, detections = yolo_pretrained_test.detect_objects(image, yolo)
     images["0_yolo.png"] = annotated
     meta["yolo_detections"] = [
         {"class": name, "confidence": round(conf, 3), "bbox": [int(v) for v in bbox]}
@@ -60,21 +60,24 @@ def find_prompt_box(image, meta, images):
     return box
 
 
-def main():
-    image = oa.capture_image()
-    print("Image captured successfully.")
+def load_models():
+    return YOLO(YOLO_WEIGHTS), SAM(SAM_WEIGHTS)
 
+
+def process(image, models):
+    """Run the pipeline on one frame. Returns (images, meta); images["5_output.png"] is the annotated result."""
+    yolo, sam = models
     meta = {"timestamp": datetime.now().isoformat(timespec="seconds")}
     images = {"1_original.png": image}
 
-    box = find_prompt_box(image, meta, images)
+    box = find_prompt_box(image, meta, images, yolo)
     meta["prompt_box"] = [int(v) for v in box] if box is not None else None
 
     if box is None:
         # SAM's central-box default would just outline the backdrop
         raw_mask = np.zeros(image.shape[:2], dtype=np.uint8)
     else:
-        raw_mask = sam_segment.sam_segment(image, SAM(SAM_WEIGHTS), box=box)
+        raw_mask = sam_segment.sam_segment(image, sam, box=box)
     mask = oa.solidify_mask(raw_mask)
     output_image, objects = oa.detect_main_object(image, mask)
 
@@ -85,13 +88,23 @@ def main():
         output_image[internal_edges > 0] = (255, 255, 0)
         meta["objects"].append(oa.analyze_object(obj))
 
-    record_dir = OUT_DIR / "history" / datetime.now().strftime("%Y%m%d_%H%M%S")
     images.update({
         "2_sam_mask.png": raw_mask,
         "3_solid_mask.png": mask,
         "4_internal_edges.png": internal_edges,
         "5_output.png": output_image,
     })
+    return images, meta
+
+
+def main():
+    image = oa.capture_image()
+    print("Image captured successfully.")
+
+    images, meta = process(image, load_models())
+    mask, internal_edges, output_image = images["3_solid_mask.png"], images["4_internal_edges.png"], images["5_output.png"]
+
+    record_dir = OUT_DIR / "history" / datetime.now().strftime("%Y%m%d_%H%M%S")
     oa.save_record(record_dir, OUT_DIR, images, meta)
     print(f"Saved {len(images)} images + meta.json to {record_dir} (latest copies in {OUT_DIR})")
 

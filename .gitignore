@@ -1,6 +1,7 @@
 dataset/
 dataset_sources/
 
+.env
 .venv/
 __pycache__/
 *.pyc
