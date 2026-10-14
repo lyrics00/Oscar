@@ -7,7 +7,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # lets this file run directly
 
-from analysis.object_analysis import capture_image
+from analysis.object_analysis import capture_image, detect_main_object
 
 
 def grabcut_segment(image, margin=0.1, iterations=5):
@@ -59,50 +59,6 @@ def refine_with_edges(image, fg_mask, band_px=40, low_mult=0.5, high_mult=1.2):
     edges_in_region = cv2.bitwise_and(edges, search_region)
 
     return cv2.bitwise_or(fg_mask, edges_in_region)
-
-def detect_main_object(image, fg_mask, min_area=500):
-    """
-    Find the largest contour in the foreground mask and annotate it.
-
-    Parameters:
-    - image: numpy.ndarray, original BGR image to draw on.
-    - fg_mask: numpy.ndarray, single-channel mask (255 = foreground).
-    - min_area: int, minimum contour area (in pixels) to count as an object.
-
-    Returns:
-    - output: numpy.ndarray, copy of the image with the contour and label drawn.
-    - objects: list of dict, detected object properties (empty if nothing passed min_area).
-    """
-    # Close small holes first, then open with a small kernel just to
-    # remove speckle noise - a big open kernel would erase the same thin
-    # detail refine_with_edges just recovered.
-    close_kernel = np.ones((5, 5), np.uint8)
-    open_kernel = np.ones((3, 3), np.uint8)
-    cleaned = cv2.morphologyEx(fg_mask, cv2.MORPH_CLOSE, close_kernel, iterations=2)
-    cleaned = cv2.morphologyEx(cleaned, cv2.MORPH_OPEN, open_kernel, iterations=1)
-
-    contours, _ = cv2.findContours(cleaned, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-
-    output = image.copy()
-    objects = []
-    if not contours:
-        return output, objects
-
-    contour = max(contours, key=cv2.contourArea)
-    area = cv2.contourArea(contour)
-    if area < min_area:
-        return output, objects
-
-    x, y, w, h = cv2.boundingRect(contour)
-    M = cv2.moments(contour)
-    cx, cy = int(M["m10"] / M["m00"]), int(M["m01"] / M["m00"])
-    objects.append({"contour": contour, "area": area, "bbox": (x, y, w, h), "center": (cx, cy)})
-
-    cv2.drawContours(output, [contour], -1, (0, 255, 0), 2)
-    cv2.putText(output, f"{int(area)}px", (x, max(y - 5, 15)),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 1)
-    return output, objects
-
 
 def main():
     image = capture_image()

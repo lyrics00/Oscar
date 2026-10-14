@@ -16,7 +16,7 @@ from ultralytics import SAM
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # lets this file run directly
 
-from analysis.object_analysis import capture_image
+from analysis.object_analysis import capture_image, detect_main_object
 
 
 def sam_segment(image, model, margin=0.1, box=None):
@@ -57,37 +57,6 @@ def sam_segment(image, model, margin=0.1, box=None):
     if mask.shape[:2] != (h, w):
         mask = cv2.resize(mask, (w, h), interpolation=cv2.INTER_NEAREST)
     return mask
-
-
-def detect_main_object(image, fg_mask, min_area=500):
-    """
-    Find the largest contour in the foreground mask and annotate it.
-
-    Returns:
-    - output: numpy.ndarray, copy of the image with the contour and label drawn.
-    - objects: list of dict, detected object properties (empty if nothing passed min_area).
-    """
-    contours, _ = cv2.findContours(fg_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-
-    output = image.copy()
-    objects = []
-    if not contours:
-        return output, objects
-
-    contour = max(contours, key=cv2.contourArea)
-    area = cv2.contourArea(contour)
-    if area < min_area:
-        return output, objects
-
-    x, y, w, h = cv2.boundingRect(contour)
-    M = cv2.moments(contour)
-    cx, cy = int(M["m10"] / M["m00"]), int(M["m01"] / M["m00"])
-    objects.append({"contour": contour, "area": area, "bbox": (x, y, w, h), "center": (cx, cy)})
-
-    cv2.drawContours(output, [contour], -1, (0, 255, 0), 2)
-    cv2.putText(output, f"{int(area)}px", (x, max(y - 5, 15)),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 1)
-    return output, objects
 
 
 def main():

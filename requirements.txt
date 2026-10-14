@@ -5,3 +5,4 @@ numpy
 ultralytics
 transformers
 pillow
+rembg[cpu]

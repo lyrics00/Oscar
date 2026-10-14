@@ -1,5 +1,5 @@
 """
-Shared by both pipelines: mask cleanup, size and color measurement, finding
+Shared by both pipelines: mask cleanup, size measurement, finding
 the object by its difference from the backdrop, and saving each run.
 
 Real-world size needs calibration: photograph a known-size reference (e.g. a
@@ -18,20 +18,6 @@ from segmentation import canny
 
 PIXELS_PER_INCH = None
 CAMERA_INDEX = 0 
-
-# (name, hue_min, hue_max) in OpenCV HSV, hue range 0-179
-COLOR_NAMES = [
-    ("red", 0, 10),
-    ("orange", 10, 25),
-    ("yellow", 25, 35),
-    ("green", 35, 85),
-    ("cyan", 85, 100),
-    ("blue", 100, 130),
-    ("purple", 130, 150),
-    ("magenta/pink", 150, 170),
-    ("red", 170, 180),
-]
-
 
 def pixels_per_inch_from_reference(pixel_length, real_world_inches):
     return pixel_length / real_world_inches
@@ -120,55 +106,95 @@ def measure_object(contour):
     return measurements
 
 
-def name_color(hue):
-    """Map a mean hue (OpenCV HSV, 0-179) to a basic color name."""
-    for name, h0, h1 in COLOR_NAMES:
-        if h0 <= hue < h1:
-            return name
-    return "unknown"
-
-
-def classify_material_color(image, mask, erode_px=8,
-                            clear_variance=1400, translucent_variance=350,
-                            white_sat_max=45, white_val_min=160):
+def estimate_volume(contour, shape="revolution"):
     """
-    Label the surface clear, translucent, white, gray, black or a named hue,
-    using color variance as a proxy for background showing through (high =
-    clear). Thresholds are rough; printed packaging also reads as "clear".
+    Estimate volume from a single silhouette contour by assuming the object's
+    3D form. The silhouette is rotated so its long axis is horizontal, then:
+
+      "revolution": spin the silhouette around its long axis (bottles, cans,
+                    cups, balls). Sum of pi * (width/2)^2 over one-pixel slices,
+                    so tapers, necks and shoulders are followed.
+      "box":        extrude the silhouette, taking depth = its shorter side
+                    (boxes, books, phones).
+
+    Returns volume_px3, plus volume_in3 if PIXELS_PER_INCH is set. A rough
+    estimate: one view can't see depth, so the shape assumption drives the answer.
     """
-    interior = cv2.erode(mask, np.ones((erode_px, erode_px), np.uint8))
-    if cv2.countNonZero(interior) == 0:
-        interior = mask
+    if shape not in ("revolution", "box"):
+        raise ValueError(f"shape must be 'revolution' or 'box', got {shape!r}")
 
-    pixels_bgr = image[interior > 0].astype(np.float64)
-    pixels_hsv = cv2.cvtColor(image, cv2.COLOR_BGR2HSV)[interior > 0].astype(np.float64)
-    mean_h, mean_s, mean_v = pixels_hsv.mean(axis=0)
-    variance = float(pixels_bgr.var(axis=0).sum())
+    (cx, cy), (rect_w, rect_h), angle = cv2.minAreaRect(contour)
+    if rect_w < rect_h:  # make the long side the one lying along x
+        angle += 90
+    length, breadth = max(rect_w, rect_h), min(rect_w, rect_h)
 
-    if variance >= clear_variance:
-        category = "clear"
-    elif variance >= translucent_variance and mean_s < white_sat_max + 20:
-        category = "translucent/frosted"
-    elif mean_s < white_sat_max:
-        if mean_v >= white_val_min:
-            category = "white"
-        elif mean_v < 50:
-            category = "black"
-        else:
-            category = "gray"
+    # Rasterize the contour into an upright canvas centered on the object
+    side = int(np.ceil(np.hypot(rect_w, rect_h))) + 4
+    M = cv2.getRotationMatrix2D((cx, cy), angle, 1.0)
+    M[:, 2] += (side / 2 - cx, side / 2 - cy)
+    x, y, bw, bh = cv2.boundingRect(contour)
+    mask = np.zeros((y + bh + 1, x + bw + 1), np.uint8)
+    cv2.drawContours(mask, [contour], -1, 255, thickness=cv2.FILLED)
+    upright = cv2.warpAffine(mask, M, (side, side), flags=cv2.INTER_NEAREST)
+
+    if shape == "revolution":
+        widths = (upright > 0).sum(axis=0).astype(np.float64)  # diameter per slice
+        volume_px3 = float(np.sum(np.pi * (widths / 2) ** 2))
     else:
-        category = name_color(mean_h)
+        volume_px3 = float(cv2.countNonZero(upright)) * breadth
 
-    return {
-        "category": category,
-        "mean_bgr": tuple(round(c, 1) for c in pixels_bgr.mean(axis=0)),
-        "mean_hsv": (round(mean_h, 1), round(mean_s, 1), round(mean_v, 1)),
-        "color_variance": round(variance, 1),
-    }
+    result = {"shape": shape, "volume_px3": volume_px3,
+              "length_px": length, "breadth_px": breadth}
+    if PIXELS_PER_INCH:
+        result["volume_in3"] = volume_px3 / (PIXELS_PER_INCH ** 3)
+    return result
 
 
-def analyze_object(image, mask, obj):
-    """Measure and color-classify one detected object, print a summary, return the stats."""
+def detect_main_object(image, fg_mask, min_area=500, shape="revolution"):
+    """
+    Find the largest contour in the foreground mask, annotate it, and estimate
+    its volume (see estimate_volume for `shape`).
+
+    Returns (output, objects): a copy of the image with the contour and label
+    drawn, and a list of dicts (empty if nothing passed min_area).
+    """
+    # Close small holes first, then open with a small kernel just to remove
+    # speckle noise - a big open kernel would erase thin detail.
+    close_kernel = np.ones((5, 5), np.uint8)
+    open_kernel = np.ones((3, 3), np.uint8)
+    cleaned = cv2.morphologyEx(fg_mask, cv2.MORPH_CLOSE, close_kernel, iterations=2)
+    cleaned = cv2.morphologyEx(cleaned, cv2.MORPH_OPEN, open_kernel, iterations=1)
+
+    contours, _ = cv2.findContours(cleaned, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+
+    output = image.copy()
+    objects = []
+    if not contours:
+        return output, objects
+
+    contour = max(contours, key=cv2.contourArea)
+    area = cv2.contourArea(contour)
+    if area < min_area:
+        return output, objects
+
+    x, y, w, h = cv2.boundingRect(contour)
+    M = cv2.moments(contour)
+    cx, cy = int(M["m10"] / M["m00"]), int(M["m01"] / M["m00"])
+    volume = estimate_volume(contour, shape)
+    objects.append({"contour": contour, "area": area, "bbox": (x, y, w, h),
+                    "center": (cx, cy), "volume": volume})
+
+    label = f"{int(area)}px"
+    if "volume_in3" in volume:
+        label += f", ~{volume['volume_in3']:.1f}in^3"
+    cv2.drawContours(output, [contour], -1, (0, 255, 0), 2)
+    cv2.putText(output, label, (x, max(y - 5, 15)),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 1)
+    return output, objects
+
+
+def analyze_object(obj):
+    """Measure one detected object, print a summary, return the stats."""
     m = measure_object(obj["contour"])
     print(f"area={int(m['area_px'])}px^2, bbox={m['bbox_px']}, "
           f"oriented_size={m['oriented_size_px'][0]:.0f}x{m['oriented_size_px'][1]:.0f}px "
@@ -179,10 +205,13 @@ def analyze_object(image, mask, obj):
     else:
         print("  (set PIXELS_PER_INCH in object_analysis.py to also report real-world size)")
 
-    color = classify_material_color(image, mask)
-    print(f"  color={color['category']} (mean_hsv={color['mean_hsv']}, "
-          f"variance={color['color_variance']})")
-    return {"center": obj["center"], **m, "color": color}
+    volume = obj.get("volume") or estimate_volume(obj["contour"])
+    if "volume_in3" in volume:
+        print(f"  est. volume ({volume['shape']})={volume['volume_in3']:.2f} in^3")
+    else:
+        print(f"  est. volume ({volume['shape']})={volume['volume_px3']:.0f} px^3")
+
+    return {"center": obj["center"], **m, "volume": volume}
 
 
 # --- finding the object without a detector ----------------------------------

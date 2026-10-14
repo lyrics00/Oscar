@@ -1,6 +1,6 @@
 """
 YOLO -> SAM pipeline: YOLO picks the object, SAM outlines it, Canny pulls out
-detail inside the mask, and size and color are measured. If YOLO finds
+detail inside the mask, and size is measured. If YOLO finds
 nothing, the backdrop color difference locates the object instead.
 
 Run from the project root: python -m pipelines.integrated_detection
@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # lets this file r
 
 from analysis import object_analysis as oa
 from detection import yolo_pretrained_test
-from segmentation import grabcut, sam_segment
+from segmentation import sam_segment
 
 YOLO_WEIGHTS = "runs/detect/waste_yolo26n/weights/best.pt"
 SAM_WEIGHTS = "sam_b.pt"
@@ -76,14 +76,14 @@ def main():
     else:
         raw_mask = sam_segment.sam_segment(image, SAM(SAM_WEIGHTS), box=box)
     mask = oa.solidify_mask(raw_mask)
-    output_image, objects = grabcut.detect_main_object(image, mask)
+    output_image, objects = oa.detect_main_object(image, mask)
 
     internal_edges = np.zeros(mask.shape, dtype=np.uint8)
     meta["objects"] = []
     for obj in objects:
         internal_edges = oa.extract_internal_details(image, mask)
         output_image[internal_edges > 0] = (255, 255, 0)
-        meta["objects"].append(oa.analyze_object(image, mask, obj))
+        meta["objects"].append(oa.analyze_object(obj))
 
     record_dir = OUT_DIR / "history" / datetime.now().strftime("%Y%m%d_%H%M%S")
     images.update({
