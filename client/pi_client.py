@@ -2,10 +2,13 @@
 Raspberry Pi client: grab a camera frame, send it to the cloud API, print the
 measurements, and save the annotated result image.
 
-Needs only `pip install opencv-python-headless requests` on the Pi.
+Setup on the Pi: `pip install -r requirements.txt` (in this folder) and, for the Pi Camera
+Module, `sudo apt install python3-picamera2` (use a venv made with --system-site-packages).
 
-  export OSCAR_API_URL=https://oscar-api-xxxxx.run.app
-  export OSCAR_API_KEY=...
+  OSCAR_API_URL=https://oscar-api-xxxxx.run.app
+  OSCAR_API_KEY=...
+
+Put those two lines in a .env file in the folder you run this from (or export them).
   python pi_client.py --pipeline salient
 """
 
@@ -16,12 +19,35 @@ import time
 
 import cv2
 import requests
+from dotenv import load_dotenv
 
 CAMERA_INDEX = 0
+FRAME_SIZE = (1920, 1080)  # Pi Camera Module frame size
+
+load_dotenv()  # reads .env from the current directory, if there is one
+
+
+def capture_picamera(warmup_s=2):
+    """Grab a frame from a Pi Camera Module. OpenCV can't read these; picamera2 can."""
+    from picamera2 import Picamera2
+
+    camera = Picamera2()
+    # picamera2's "RGB888" is laid out blue-green-red in memory, which is what OpenCV expects
+    camera.configure(camera.create_still_configuration(main={"size": FRAME_SIZE, "format": "RGB888"}))
+    camera.start()
+    time.sleep(warmup_s)  # let auto-exposure settle
+    image = camera.capture_array()
+    camera.stop()
+    camera.close()
+    return image
 
 
 def capture_image(camera_index=CAMERA_INDEX, warmup_frames=30, timeout_s=5):
-    """Grab a frame once the camera has warmed up (first reads are often dark or fail)."""
+    """Grab a frame: from a Pi Camera Module if there is one, else from a USB camera via OpenCV."""
+    try:
+        return capture_picamera()
+    except Exception as e:  # picamera2 not installed, or no Pi Camera Module attached
+        print(f"No Pi camera ({type(e).__name__}); trying OpenCV camera {camera_index}")
     camera = cv2.VideoCapture(camera_index)
     if not camera.isOpened():
         raise RuntimeError(f"Could not open camera {camera_index}.")

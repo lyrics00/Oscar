@@ -1,0 +1,4 @@
+opencv-python-headless
+requests
+python-dotenv
+# Pi Camera Module: also run `sudo apt install python3-picamera2` (apt, not pip)
