@@ -6,7 +6,9 @@ WORKDIR /app
 
 COPY requirements-api.txt .
 RUN pip install --no-cache-dir torch torchvision --index-url https://download.pytorch.org/whl/cpu \
-    && pip install --no-cache-dir -r requirements-api.txt
+    && pip install --no-cache-dir -r requirements-api.txt \
+    && pip uninstall -y opencv-python \
+    && pip install --no-cache-dir --force-reinstall --no-deps opencv-python-headless
 
 # Bake model downloads into the image so cold starts don't fetch them
 RUN python -c "from rembg import new_session; new_session('isnet-general-use')" \
