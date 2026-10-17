@@ -3,7 +3,7 @@
 # Set the trigger's configuration to "Cloud Build configuration file" -> /cloudbuild.yaml.
 substitutions:
   _SERVICE: oscar-api
-  _REGION: us-central1
+  _REGION: us-east4
   _IMAGE: ${_REGION}-docker.pkg.dev/${PROJECT_ID}/cloud-run-source-deploy/${_SERVICE}
 
 steps:
