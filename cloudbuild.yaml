@@ -1,0 +1,22 @@
+# Cloud Build config for the Cloud Run service. Kaniko caches the Docker layers in
+# Artifact Registry, so a code-only change skips the apt/torch/pip/model steps.
+# Set the trigger's configuration to "Cloud Build configuration file" -> /cloudbuild.yaml.
+substitutions:
+  _SERVICE: oscar-api
+  _REGION: us-central1
+  _IMAGE: ${_REGION}-docker.pkg.dev/${PROJECT_ID}/cloud-run-source-deploy/${_SERVICE}
+
+steps:
+  - name: gcr.io/kaniko-project/executor:latest
+    args:
+      - --destination=${_IMAGE}:${COMMIT_SHA}
+      - --cache=true
+      - --cache-ttl=168h
+
+  # Only the image changes; the secret, CPU/memory and other settings stay as they are on the service
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args: [run, deploy, "${_SERVICE}", "--image=${_IMAGE}:${COMMIT_SHA}", "--region=${_REGION}"]
+
+options:
+  logging: CLOUD_LOGGING_ONLY

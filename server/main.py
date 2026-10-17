@@ -82,8 +82,8 @@ async def read_upload(file: UploadFile):
     return data
 
 
-@app.get("/healthz")
-def healthz():
+@app.get("/health")
+def health():
     return {"status": "ok", "models": sorted(_models)}
 
 
