@@ -33,7 +33,7 @@ def process(image, session):
     meta = {
         "timestamp": datetime.now().isoformat(timespec="seconds"),
         "method": "salient",
-        "objects": [oa.analyze_object(obj) for obj in objects],
+        "objects": [oa.analyze_object(image, obj) for obj in objects],
     }
     images = {"1_original.png": image, "2_salient_mask.png": mask, "5_output.png": output_image}
     return images, meta

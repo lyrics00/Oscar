@@ -86,7 +86,7 @@ def process(image, models):
     for obj in objects:
         internal_edges = oa.extract_internal_details(image, mask)
         output_image[internal_edges > 0] = (255, 255, 0)
-        meta["objects"].append(oa.analyze_object(obj))
+        meta["objects"].append(oa.analyze_object(image, obj))
 
     images.update({
         "2_sam_mask.png": raw_mask,

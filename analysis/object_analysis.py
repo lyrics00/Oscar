@@ -16,11 +16,25 @@ import numpy as np
 
 from segmentation import canny
 
-PIXELS_PER_INCH = None
-CAMERA_INDEX = 0 
-
 def pixels_per_inch_from_reference(pixel_length, real_world_inches):
     return pixel_length / real_world_inches
+
+PIXELS_PER_INCH = pixels_per_inch_from_reference(166.5, 1.3) 
+CAMERA_INDEX = 0 
+
+# (name, hue_min, hue_max) in OpenCV HSV, hue range 0-179
+COLOR_NAMES = [
+    ("red", 0, 10),
+    ("orange", 10, 25),
+    ("yellow", 25, 35),
+    ("green", 35, 85),
+    ("cyan", 85, 100),
+    ("blue", 100, 130),
+    ("purple", 130, 150),
+    ("magenta/pink", 150, 170),
+    ("red", 170, 180),
+]
+
 
 
 # --- camera ------------------------------------------------------------------
@@ -106,29 +120,13 @@ def measure_object(contour):
     return measurements
 
 
-def estimate_volume(contour, shape="revolution"):
-    """
-    Estimate volume from a single silhouette contour by assuming the object's
-    3D form. The silhouette is rotated so its long axis is horizontal, then:
-
-      "revolution": spin the silhouette around its long axis (bottles, cans,
-                    cups, balls). Sum of pi * (width/2)^2 over one-pixel slices,
-                    so tapers, necks and shoulders are followed.
-      "box":        extrude the silhouette, taking depth = its shorter side
-                    (boxes, books, phones).
-
-    Returns volume_px3, plus volume_in3 if PIXELS_PER_INCH is set. A rough
-    estimate: one view can't see depth, so the shape assumption drives the answer.
-    """
-    if shape not in ("revolution", "box"):
-        raise ValueError(f"shape must be 'revolution' or 'box', got {shape!r}")
-
+def _upright_silhouette(contour):
+    """Rasterize the contour with its long axis along x. Returns (upright, to_image, length, breadth)."""
     (cx, cy), (rect_w, rect_h), angle = cv2.minAreaRect(contour)
     if rect_w < rect_h:  # make the long side the one lying along x
         angle += 90
     length, breadth = max(rect_w, rect_h), min(rect_w, rect_h)
 
-    # Rasterize the contour into an upright canvas centered on the object
     side = int(np.ceil(np.hypot(rect_w, rect_h))) + 4
     M = cv2.getRotationMatrix2D((cx, cy), angle, 1.0)
     M[:, 2] += (side / 2 - cx, side / 2 - cy)
@@ -136,18 +134,63 @@ def estimate_volume(contour, shape="revolution"):
     mask = np.zeros((y + bh + 1, x + bw + 1), np.uint8)
     cv2.drawContours(mask, [contour], -1, 255, thickness=cv2.FILLED)
     upright = cv2.warpAffine(mask, M, (side, side), flags=cv2.INTER_NEAREST)
+    return upright, cv2.invertAffineTransform(M), length, breadth
+
+
+def estimate_volume(contour, shape="revolution"):
+    """
+    Estimate volume from a single silhouette contour by assuming the object's
+    3D form. The silhouette is rotated so its long axis is horizontal, then:
+
+      "revolution": spin the silhouette around its long axis (bottles, cans,
+                    cups, balls). Height = the long side; the radius at each
+                    one-pixel slice is half the width there, so tapers, necks
+                    and shoulders are followed.
+      "box":        extrude the silhouette, taking depth = its shorter side
+                    (boxes, books, phones).
+
+    Returns volume_px3, plus volume_in3 if PIXELS_PER_INCH is set. A rough
+    estimate: one view can't see depth, so the shape assumption drives the answer.
+    "revolution" also gives height_px, radius_px (widest slice) and "ambiguous"
+    (a plain rectangle under 2x longer than wide, so the short side could be the axis).
+    """
+    if shape not in ("revolution", "box"):
+        raise ValueError(f"shape must be 'revolution' or 'box', got {shape!r}")
+
+    upright, _, length, breadth = _upright_silhouette(contour)
+    result = {"shape": shape, "length_px": length, "breadth_px": breadth}
 
     if shape == "revolution":
-        widths = (upright > 0).sum(axis=0).astype(np.float64)  # diameter per slice
-        volume_px3 = float(np.sum(np.pi * (widths / 2) ** 2))
+        diameters = (upright > 0).sum(axis=0)  # width at each slice
+        result["volume_px3"] = float(np.sum(np.pi * (diameters / 2) ** 2))
+        result["height_px"] = length
+        result["radius_px"] = float(diameters.max() / 2)
+        is_plain = diameters[diameters > 0].std() < 0.1 * diameters.max()
+        result["ambiguous"] = bool(is_plain and length < 2 * breadth)
     else:
-        volume_px3 = float(cv2.countNonZero(upright)) * breadth
+        result["volume_px3"] = float(cv2.countNonZero(upright)) * breadth
 
-    result = {"shape": shape, "volume_px3": volume_px3,
-              "length_px": length, "breadth_px": breadth}
     if PIXELS_PER_INCH:
-        result["volume_in3"] = volume_px3 / (PIXELS_PER_INCH ** 3)
+        result["volume_in3"] = result["volume_px3"] / (PIXELS_PER_INCH ** 3)
     return result
+
+
+def draw_revolution_dimensions(output, contour, volume):
+    """Draw the height (magenta axis) and max radius (red, widest slice) on `output`; returns an "h=... r=..." label."""
+    upright, to_image, _, _ = _upright_silhouette(contour)
+    mid_y = upright.shape[0] / 2
+
+    def pt(x, y):
+        return tuple(int(round(v)) for v in to_image @ np.array([x, y, 1.0]))
+
+    cols = np.flatnonzero(upright.any(axis=0))
+    widest = int(np.argmax((upright > 0).sum(axis=0)))
+    edge_y = np.flatnonzero(upright[:, widest])[0]
+    cv2.line(output, pt(cols[0], mid_y), pt(cols[-1] + 1, mid_y), (255, 0, 255), 2)
+    cv2.line(output, pt(widest, mid_y), pt(widest, edge_y), (0, 0, 255), 3)
+
+    scale, unit = (PIXELS_PER_INCH, "in") if PIXELS_PER_INCH else (1, "px")
+    return f"h={volume['height_px'] / scale:.1f}{unit} r={volume['radius_px'] / scale:.1f}{unit}"
 
 
 def detect_main_object(image, fg_mask, min_area=500, shape="revolution"):
@@ -188,13 +231,70 @@ def detect_main_object(image, fg_mask, min_area=500, shape="revolution"):
     if "volume_in3" in volume:
         label += f", ~{volume['volume_in3']:.1f}in^3"
     cv2.drawContours(output, [contour], -1, (0, 255, 0), 2)
-    cv2.putText(output, label, (x, max(y - 5, 15)),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 1)
+    label_pos = (x, max(y - 5, 15))
+    cv2.putText(output, label, label_pos, cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 1)
+    if volume["shape"] == "revolution":
+        dims = draw_revolution_dimensions(output, contour, volume)
+        cv2.putText(output, dims, (x, label_pos[1] + 16), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 0, 255), 1)
     return output, objects
 
 
-def analyze_object(obj):
-    """Measure one detected object, print a summary, return the stats."""
+def name_color(hue):
+    """Map a mean hue (OpenCV HSV, 0-179) to a basic color name."""
+    for name, h0, h1 in COLOR_NAMES:
+        if h0 <= hue < h1:
+            return name
+    return "unknown"
+
+
+def classify_material_color(image, mask, erode_px=8, ring_px=25, gap_px=8,
+                            clear_diff=15, translucent_diff=30,
+                            white_sat_max=45, white_val_min=160):
+    """
+    Label the surface clear, translucent, white, gray, black or a named hue.
+    Clear = the object's median color is close to the backdrop ring around it.
+    Thresholds are rough.
+    """
+    interior = cv2.erode(mask, np.ones((erode_px, erode_px), np.uint8))
+    if cv2.countNonZero(interior) == 0:
+        interior = mask
+    # backdrop ring, kept off the edge (shadow, blur)
+    ring = cv2.dilate(mask, np.ones((ring_px, ring_px), np.uint8)) & ~cv2.dilate(mask, np.ones((gap_px, gap_px), np.uint8))
+
+    hsv = cv2.cvtColor(image, cv2.COLOR_BGR2HSV)
+    mean_h, mean_s, mean_v = (float(v) for v in np.median(hsv[interior > 0], axis=0))
+    mean_bgr = tuple(round(float(c), 1) for c in image[interior > 0].mean(axis=0))
+
+    lab = cv2.cvtColor(image, cv2.COLOR_BGR2LAB).astype(np.float64)
+    lab[..., 0] *= 100 / 255  # 8-bit L is 0-255; scale to 0-100
+    backdrop_diff = None
+    if cv2.countNonZero(ring) > 0:
+        backdrop_diff = float(np.linalg.norm(np.median(lab[interior > 0], axis=0) - np.median(lab[ring > 0], axis=0)))
+
+    if backdrop_diff is not None and backdrop_diff < clear_diff:
+        category = "clear"
+    elif backdrop_diff is not None and backdrop_diff < translucent_diff and mean_s < white_sat_max + 20:
+        category = "translucent/frosted"
+    elif mean_s < white_sat_max:
+        if mean_v >= white_val_min:
+            category = "white"
+        elif mean_v < 50:
+            category = "black"
+        else:
+            category = "gray"
+    else:
+        category = name_color(mean_h)
+
+    return {
+        "category": category,
+        "mean_bgr": mean_bgr,
+        "median_hsv": (round(mean_h, 1), round(mean_s, 1), round(mean_v, 1)),
+        "backdrop_diff": None if backdrop_diff is None else round(backdrop_diff, 1),
+    }
+
+
+def analyze_object(image, obj):
+    """Measure and color-classify one detected object, print a summary, return the stats."""
     m = measure_object(obj["contour"])
     print(f"area={int(m['area_px'])}px^2, bbox={m['bbox_px']}, "
           f"oriented_size={m['oriented_size_px'][0]:.0f}x{m['oriented_size_px'][1]:.0f}px "
@@ -210,8 +310,17 @@ def analyze_object(obj):
         print(f"  est. volume ({volume['shape']})={volume['volume_in3']:.2f} in^3")
     else:
         print(f"  est. volume ({volume['shape']})={volume['volume_px3']:.0f} px^3")
+    if volume["shape"] == "revolution":
+        print(f"  height={volume['height_px']:.0f}px, max radius={volume['radius_px']:.0f}px"
+              + (" (ambiguous: the short side could be the axis instead)" if volume["ambiguous"] else ""))
 
-    return {"center": obj["center"], **m, "volume": volume}
+    mask = np.zeros(image.shape[:2], np.uint8)
+    cv2.drawContours(mask, [obj["contour"]], -1, 255, thickness=cv2.FILLED)
+    color = classify_material_color(image, mask)
+    print(f"  color={color['category']} (median_hsv={color['median_hsv']}, "
+          f"backdrop_diff={color['backdrop_diff']})")
+
+    return {"center": obj["center"], **m, "volume": volume, "color": color}
 
 
 # --- finding the object without a detector ----------------------------------
