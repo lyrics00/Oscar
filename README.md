@@ -1,24 +1,24 @@
 # Oscar
 
-Waste-item detection for a fixed camera over a cardboard backdrop. Run everything from the project root.
+Sorts dropped items into trash, recycling or compost by scanning their barcodes with M5Stack Unit QRCode (U173) scanners on a Raspberry Pi 5. Run everything from the project root.
 
 ## Layout
 
 | Folder | Contents |
 |---|---|
-| `pipelines/` | End-to-end pipelines: `salient_pipeline` (isnet salient-object mask, no trained detector) and `integrated_detection` (YOLO → SAM, backdrop fallback) |
-| `segmentation/` | `salient`, `sam_segment`, `grabcut`, `canny` |
-| `detection/` | `yolo_pretrained_test` (YOLO inference helper) |
-| `analysis/` | `object_analysis`: mask cleanup, size and color measurement, backdrop detection, run recording |
-| `training/` | `relabel_plastic`, `build_dataset`, `train_yolo` |
+| `scanning/` | `qrcode_unit` (I2C driver for one scanner) and `categories` (barcode → trash/recycling/compost lookup) |
+| `pipelines/` | `barcode_pipeline`: polls the scanners, looks each code up, prints it and logs it to `output/barcode/scans.jsonl` |
+| `data/` | `barcode_categories.csv`, the barcode → category table |
+| `analysis/` | `barcode_render`: redraws a photographed UPC/EAN barcode cleanly (for making test barcodes) |
+| `barcode_data/` | sample barcode photos in `input/`, rendered results in `output/` |
+| `cloud/`, `server/`, `client/` | kept for the cloud deployment; the code itself lives on the `cloud` branch |
 
 ## Running
 
 ```
-python -m pipelines.salient_pipeline
-python -m pipelines.integrated_detection
-python -m training.train_yolo
+python -m pipelines.barcode_pipeline          # on the Pi, with the scanners plugged in
+python -m scanning.qrcode_unit --bus 1        # test one scanner: prints what it scans
+python -m analysis.barcode_render photo.jpg   # redraw a barcode photo
 ```
 
-Each pipeline run is saved to `output/<pipeline>/history/<timestamp>/` (images + `meta.json`) and mirrored to `output/<pipeline>/`.
-Real-world size needs `PIXELS_PER_INCH` set in `analysis/object_analysis.py`.
+Set each scanner's bus and address in `SCANNERS` at the top of `pipelines/barcode_pipeline.py`.

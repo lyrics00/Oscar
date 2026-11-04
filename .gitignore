@@ -1,14 +1,7 @@
-dataset/
-dataset_sources/
-
 .venv/
 __pycache__/
 *.pyc
 .DS_Store
-
-# downloaded model checkpoints (auto-download on first run)
-sam_b.pt
-yolov8n.pt
 
 
 # per-script debug output images
