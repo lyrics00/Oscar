@@ -64,6 +64,11 @@ class QRCodeUnit:
         self._write(MODE_REG, MANUAL_MODE)
         self._write(TRIGGER_REG, 1)
 
+    def retrigger(self):
+        """A good decode ends the trigger session like a handheld scanner, so press the trigger again."""
+        self._write(TRIGGER_REG, 0)
+        self._write(TRIGGER_REG, 1)
+
     def stop(self):
         """Stop scanning (let go of the trigger)."""
         self._write(TRIGGER_REG, 0)
@@ -80,6 +85,7 @@ class QRCodeUnit:
         data = []
         for offset in range(0, length, CHUNK):
             data += self._read(DATA_REG + offset, min(CHUNK, length - offset))
+        self._retrigger()
         return bytes(data).decode("utf-8", errors="replace") or None
 
     def set_address(self, new_address):
@@ -110,6 +116,7 @@ def main():
         code = unit.read_code()
         if code:
             print(code)
+            unit.retrigger()
         time.sleep(0.02)
 
 
