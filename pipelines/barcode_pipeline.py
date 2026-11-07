@@ -55,6 +55,8 @@ def main():
         for name, unit in units:
             try:
                 code = unit.read_code()
+                if code is not None:
+                    unit.retrigger()  # a decode ends the scan; start the next one
             except OSError as e:
                 if name not in failing:
                     print(f"{name}: read failed ({e})")

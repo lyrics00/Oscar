@@ -34,6 +34,7 @@ CODE_READY = 1
 MANUAL_MODE = 1
 MAX_LENGTH = 512
 CHUNK = 32
+RETRIGGER_DELAY_S = 0.1  # pause so the scanner is ready before and between the re-trigger writes; raise if it still stops
 
 
 class QRCodeUnit:
@@ -64,9 +65,11 @@ class QRCodeUnit:
         self._write(MODE_REG, MANUAL_MODE)
         self._write(TRIGGER_REG, 1)
 
-    def retrigger(self):
+    def _retrigger(self):
         """A good decode ends the trigger session like a handheld scanner, so press the trigger again."""
+        time.sleep(RETRIGGER_DELAY_S)
         self._write(TRIGGER_REG, 0)
+        time.sleep(RETRIGGER_DELAY_S)
         self._write(TRIGGER_REG, 1)
 
     def stop(self):
@@ -77,7 +80,7 @@ class QRCodeUnit:
         return self._read(VERSION_REG, 1)[0]
 
     def read_code(self):
-        """The newly scanned code as text, or None if there isn't a new one."""
+        """The newly scanned code as text, or None if there isn't a new one. Call retrigger() after a code to keep scanning."""
         if self._read(STATUS_REG, 1)[0] != CODE_READY:
             return None
         low, high = self._read(LENGTH_REG, 2)
@@ -116,7 +119,6 @@ def main():
         code = unit.read_code()
         if code:
             print(code)
-            unit.retrigger()
         time.sleep(0.02)
 
 
