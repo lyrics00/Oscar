@@ -23,14 +23,14 @@ DEFAULT_ADDRESS = 0x21
 MUX_ADDRESS = 0x70  # TCA9548A default; its A0-A2 pins can move it up to 0x77
 
 TRIGGER_REG = 0x0000       # manual mode only: 1 = start decoding, 0 = stop
-STATUS_REG = 0x0010        # 0 = nothing, 1 = code ready (cleared when the data is read)
+STATUS_REG = 0x0010        # 0 = nothing, 1 or 2 = code ready (cleared when the data is read, or by writing 0)
 LENGTH_REG = 0x0020        # 2 bytes, low first
 MODE_REG = 0x0030          # 0 = auto (default), 1 = manual
 VERSION_REG = 0x00FE
 ADDRESS_REG = 0x00FF
 DATA_REG = 0x1000          # up to 512 bytes
 
-CODE_READY = 1
+CODE_READY = (1, 2)  # 1 = data good, 2 = "read again" (the datasheet doesn't say more); either way there is data to read
 MANUAL_MODE = 1
 MAX_LENGTH = 512
 CHUNK = 32
@@ -81,7 +81,7 @@ class QRCodeUnit:
 
     def read_code(self):
         """The newly scanned code as text, or None if there isn't a new one. Re-triggers the scanner after a read."""
-        if self._read(STATUS_REG, 1)[0] != CODE_READY:
+        if self._read(STATUS_REG, 1)[0] not in CODE_READY:
             return None
         low, high = self._read(LENGTH_REG, 2)
         length = min(low + high * 256, MAX_LENGTH)
@@ -117,7 +117,8 @@ def main():
     unit.start()
     if args.debug:
         while True:
-            print(f"status={unit._read(STATUS_REG, 1)[0]} (1 = code ready)  mode={unit._read(MODE_REG, 1)[0]} (1 = manual)")
+            length = unit._read(LENGTH_REG, 2)
+            print(f"status={unit._read(STATUS_REG, 1)[0]} (1 or 2 = code ready)  mode={unit._read(MODE_REG, 1)[0]} (1 = manual)  length={length[0] + length[1] * 256}")
             time.sleep(0.5)
     print("Scan something (Ctrl-C to stop)")
     while True:
