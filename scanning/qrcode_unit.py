@@ -80,7 +80,7 @@ class QRCodeUnit:
         return self._read(VERSION_REG, 1)[0]
 
     def read_code(self):
-        """The newly scanned code as text, or None if there isn't a new one. Call retrigger() after a code to keep scanning."""
+        """The newly scanned code as text, or None if there isn't a new one. Re-triggers the scanner after a read."""
         if self._read(STATUS_REG, 1)[0] != CODE_READY:
             return None
         low, high = self._read(LENGTH_REG, 2)
@@ -103,6 +103,7 @@ def main():
     parser.add_argument("--set-address", type=lambda s: int(s, 0))
     parser.add_argument("--mux-channel", type=int, help="0-7, if the unit is behind a TCA9548A")
     parser.add_argument("--mux-address", type=lambda s: int(s, 0), default=MUX_ADDRESS)
+    parser.add_argument("--debug", action="store_true", help="print the status and mode registers twice a second")
     args = parser.parse_args()
 
     unit = QRCodeUnit(args.bus, args.address, args.mux_channel, args.mux_address)
@@ -114,6 +115,10 @@ def main():
         return
 
     unit.start()
+    if args.debug:
+        while True:
+            print(f"status={unit._read(STATUS_REG, 1)[0]} (1 = code ready)  mode={unit._read(MODE_REG, 1)[0]} (1 = manual)")
+            time.sleep(0.5)
     print("Scan something (Ctrl-C to stop)")
     while True:
         code = unit.read_code()
