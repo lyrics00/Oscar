@@ -31,7 +31,7 @@ ADDRESS_REG = 0x00FF
 DATA_REG = 0x1000          # up to 512 bytes
 
 CODE_READY = 1
-AUTO_MODE = 0
+MANUAL_MODE = 1
 MAX_LENGTH = 512
 CHUNK = 32
 
@@ -60,8 +60,13 @@ class QRCodeUnit:
         self.bus.i2c_rdwr(i2c_msg.write(self.address, [reg & 0xFF, reg >> 8, value]))
 
     def start(self):
-        """Make the unit scan continuously on its own."""
-        self._write(MODE_REG, AUTO_MODE)
+        """Scan continuously: manual mode with the trigger held on, like holding the TRIG button down."""
+        self._write(MODE_REG, MANUAL_MODE)
+        self._write(TRIGGER_REG, 1)
+
+    def stop(self):
+        """Stop scanning (let go of the trigger)."""
+        self._write(TRIGGER_REG, 0)
 
     def firmware_version(self):
         return self._read(VERSION_REG, 1)[0]
