@@ -6,7 +6,7 @@ Sorts dropped items into trash, recycling or compost by scanning their barcodes 
 
 | Folder | Contents |
 |---|---|
-| `scanning/` | `qrcode_unit` (I2C driver for one scanner) and `categories` (barcode → trash/recycling/compost lookup) |
+| `scanning/` | `qrcode_unit` (I2C driver for one scanner), `break_beam` (IR break-beam sensor that notices an item dropping) and `categories` (barcode → trash/recycling/compost lookup) |
 | `pipelines/` | `barcode_pipeline`: polls the scanners, looks each code up, prints it and logs it to `output/barcode/scans.jsonl` |
 | `data/` | `barcode_categories.csv`, the barcode → category table |
 | `analysis/` | `barcode_render`: redraws a photographed UPC/EAN barcode cleanly (for making test barcodes) |
@@ -18,6 +18,7 @@ Sorts dropped items into trash, recycling or compost by scanning their barcodes 
 ```
 python -m pipelines.barcode_pipeline          # on the Pi, with the scanners plugged in
 python -m scanning.qrcode_unit --bus 1        # test one scanner: prints what it scans
+python -m scanning.break_beam                 # test the break-beam sensor: block the beam
 python -m analysis.barcode_render photo.jpg   # redraw a barcode photo
 ```
 

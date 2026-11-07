@@ -1,3 +1,4 @@
 opencv-python
 numpy
-smbus2  # Raspberry Pi I2C scanners
+smbus2    # Raspberry Pi I2C scanners
+gpiozero  # break-beam sensor; on a Pi 5 also: sudo apt install python3-lgpio

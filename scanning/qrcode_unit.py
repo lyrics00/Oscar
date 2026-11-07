@@ -3,12 +3,15 @@ Driver for the M5Stack Unit QRCode (U173) barcode scanner over I2C, for the
 Raspberry Pi (`pip install smbus2`).
 
 Every register address is 16 bits, sent low byte first; reads use a repeated
-start. All units ship at address 0x21, so give each one its own address before
-putting them on the same bus (the unit remembers it; check this after a power cycle):
+start. All units ship at address 0x21, so to run several on one Pi either put each
+behind its own channel of a TCA9548A multiplexer (mux_channel=0..7), or give each its
+own address first (unverified: whether the unit keeps a new address after power-off):
 
     python -m scanning.qrcode_unit --address 0x21 --set-address 0x22   # one unit plugged in at a time
 
-With no --set-address it just prints whatever the unit scans, to test wiring.
+With no --set-address it just prints whatever the unit scans, to test wiring:
+
+    python -m scanning.qrcode_unit --mux-channel 0
 """
 
 import argparse
@@ -17,6 +20,7 @@ import time
 from smbus2 import SMBus, i2c_msg
 
 DEFAULT_ADDRESS = 0x21
+MUX_ADDRESS = 0x70  # TCA9548A default; its A0-A2 pins can move it up to 0x77
 
 TRIGGER_REG = 0x0000       # manual mode only: 1 = start decoding, 0 = stop
 STATUS_REG = 0x0010        # 0 = nothing, 1 = code ready (cleared when the data is read)
@@ -33,17 +37,26 @@ CHUNK = 32
 
 
 class QRCodeUnit:
-    def __init__(self, bus=1, address=DEFAULT_ADDRESS):
+    def __init__(self, bus=1, address=DEFAULT_ADDRESS, mux_channel=None, mux_address=MUX_ADDRESS):
         self.bus = SMBus(bus)
         self.address = address
+        self.mux_channel = mux_channel
+        self.mux_address = mux_address
+
+    def _select_channel(self):
+        """Switch the multiplexer to this unit's channel (one bit per channel in a single byte)."""
+        if self.mux_channel is not None:
+            self.bus.write_byte(self.mux_address, 1 << self.mux_channel)
 
     def _read(self, reg, count):
+        self._select_channel()
         write = i2c_msg.write(self.address, [reg & 0xFF, reg >> 8])
         read = i2c_msg.read(self.address, count)
         self.bus.i2c_rdwr(write, read)
         return list(read)
 
     def _write(self, reg, value):
+        self._select_channel()
         self.bus.i2c_rdwr(i2c_msg.write(self.address, [reg & 0xFF, reg >> 8, value]))
 
     def start(self):
@@ -74,9 +87,11 @@ def main():
     parser.add_argument("--bus", type=int, default=1)
     parser.add_argument("--address", type=lambda s: int(s, 0), default=DEFAULT_ADDRESS)
     parser.add_argument("--set-address", type=lambda s: int(s, 0))
+    parser.add_argument("--mux-channel", type=int, help="0-7, if the unit is behind a TCA9548A")
+    parser.add_argument("--mux-address", type=lambda s: int(s, 0), default=MUX_ADDRESS)
     args = parser.parse_args()
 
-    unit = QRCodeUnit(args.bus, args.address)
+    unit = QRCodeUnit(args.bus, args.address, args.mux_channel, args.mux_address)
     print(f"Found unit at {args.address:#04x}, firmware {unit.firmware_version()}")
     if args.set_address:
         unit.set_address(args.set_address)

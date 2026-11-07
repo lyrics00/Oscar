@@ -19,8 +19,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # lets this file r
 from scanning import categories
 from scanning.qrcode_unit import QRCodeUnit
 
-# (name, I2C bus, address). Units share bus 1 once each has its own address (see scanning/qrcode_unit.py).
-SCANNERS = [("left", 1, 0x21), ("middle", 1, 0x22), ("right", 1, 0x23)]
+# (name, I2C bus, scanner address, TCA9548A channel or None). Each scanner sits on its own mux channel,
+# so all three can use the factory address 0x21 and nothing depends on a saved address.
+SCANNERS = [("left", 1, 0x21, 0), ("middle", 1, 0x21, 1), ("right", 1, 0x21, 2)]
 CATEGORY_FILE = Path("data/barcode_categories.csv")
 LOG_FILE = Path("output/barcode/scans.jsonl")
 POLL_S = 0.02
@@ -39,12 +40,12 @@ def process(scanner_name, code, table):
 
 def main():
     table = categories.load_categories(CATEGORY_FILE)
-    units = [(name, QRCodeUnit(bus, address)) for name, bus, address in SCANNERS]
+    units = [(name, QRCodeUnit(bus, address, mux_channel)) for name, bus, address, mux_channel in SCANNERS]
     for name, unit in units:
         try:
             unit.start()
         except OSError as e:
-            print(f"{name}: no scanner at address {unit.address:#04x} ({e})")
+            print(f"{name}: no scanner found ({e})")
     LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
 
     last_seen = {}
