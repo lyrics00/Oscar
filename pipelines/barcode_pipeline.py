@@ -21,7 +21,7 @@ from scanning.qrcode_unit import QRCodeUnit
 
 # (name, I2C bus, scanner address, TCA9548A channel or None). Each scanner sits on its own mux channel,
 # so all three can use the factory address 0x21 and nothing depends on a saved address.
-SCANNERS = [("left", 1, 0x21, 0), ("middle", 1, 0x21, 1), ("right", 1, 0x21, 2)]
+SCANNERS = [("left", 1, 0x21, 0), ("middle", 1, 0x22, 1), ("right", 1, 0x23, 2)]
 ITEMS_FILE = Path("data/barcode_items.json")
 LOG_FILE = Path("output/barcode/scans.jsonl")
 POLL_S = 0.1
