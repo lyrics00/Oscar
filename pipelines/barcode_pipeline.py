@@ -45,7 +45,7 @@ def main():
     units = [(name, QRCodeUnit(bus, address, mux_channel)) for name, bus, address, mux_channel in SCANNERS]
     for name, unit in units:
         try:
-            unit.start()
+            unit.auto_mode()
         except OSError as e:
             print(f"{name}: no scanner found ({e})")
     LOG_FILE.parent.mkdir(parents=True, exist_ok=True)

@@ -35,7 +35,6 @@ AUTO_MODE = 0
 MANUAL_MODE = 1
 MAX_LENGTH = 512
 CHUNK = 32
-RETRIGGER_DELAY_S = 0.1  # pause so the scanner is ready before and between the re-trigger writes; raise if it still stops
 
 
 class QRCodeUnit:
@@ -61,16 +60,17 @@ class QRCodeUnit:
         self._select_channel()
         self.bus.i2c_rdwr(i2c_msg.write(self.address, [reg & 0xFF, reg >> 8, value]))
 
-    def start(self):
-        """Scan continuously: manual mode with the trigger held on, like holding the TRIG button down."""
-        self._write(MODE_REG, MANUAL_MODE)
-        self._write(TRIGGER_REG, 1)
+    def auto_mode(self):
+        """Scan continuously on its own; for testing a scanner from this file."""
+        self._write(MODE_REG, AUTO_MODE)
 
-    def _retrigger(self):
-        """A good decode ends the trigger session like a handheld scanner, so press the trigger again."""
-        time.sleep(RETRIGGER_DELAY_S)
-        self._write(TRIGGER_REG, 0)
-        time.sleep(RETRIGGER_DELAY_S)
+    def manual_mode(self):
+        """Stay idle until start() is called."""
+        self._write(MODE_REG, MANUAL_MODE)
+
+    def start(self):
+        """Press the trigger: decode, retrying, until stop(). Manual mode only. Clears any old code first."""
+        self._write(STATUS_REG, 0)
         self._write(TRIGGER_REG, 1)
 
     def stop(self):
@@ -82,7 +82,7 @@ class QRCodeUnit:
         try:
             self.stop()
             self._write(STATUS_REG, 0)  # drop any code nobody read
-            self._write(MODE_REG, AUTO_MODE)
+            self.manual_mode() 
             if self.mux_channel is not None:
                 self.bus.write_byte(self.mux_address, 0)  # no channels selected
         except OSError:
@@ -93,7 +93,7 @@ class QRCodeUnit:
         return self._read(VERSION_REG, 1)[0]
 
     def read_code(self):
-        """The newly scanned code as text, or None if there isn't a new one. Re-triggers the scanner after a read."""
+        """The newly scanned code as text, or None if there isn't a new one."""
         if self._read(STATUS_REG, 1)[0] not in CODE_READY:
             return None
         low, high = self._read(LENGTH_REG, 2)
@@ -101,7 +101,6 @@ class QRCodeUnit:
         data = []
         for offset in range(0, length, CHUNK):
             data += self._read(DATA_REG + offset, min(CHUNK, length - offset))
-        self._retrigger()
         return bytes(data).decode("utf-8", errors="replace") or None
 
     def set_address(self, new_address):
@@ -128,7 +127,7 @@ def main():
         print(f"Now at {unit.address:#04x}, firmware {unit.firmware_version()}")
         return
 
-    unit.start()
+    unit.auto_mode()
     if args.debug:
         while True:
             length = unit._read(LENGTH_REG, 2)
