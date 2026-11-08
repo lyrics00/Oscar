@@ -22,15 +22,15 @@ from smbus2 import SMBus, i2c_msg
 DEFAULT_ADDRESS = 0x21
 MUX_ADDRESS = 0x70  # TCA9548A default; its A0-A2 pins can move it up to 0x77
 
-TRIGGER_REG = 0x0000       # manual mode only: 1 = start decoding, 0 = stop
-STATUS_REG = 0x0010        # 0 = nothing, 1 or 2 = code ready (cleared when the data is read, or by writing 0)
+TRIGGER_REG = 0x0000       
+STATUS_REG = 0x0010     
 LENGTH_REG = 0x0020        # 2 bytes, low first
-MODE_REG = 0x0030          # 0 = auto (default), 1 = manual
+MODE_REG = 0x0030          # 0 = auto, 1 = manual
 VERSION_REG = 0x00FE
 ADDRESS_REG = 0x00FF
 DATA_REG = 0x1000          # up to 512 bytes
 
-CODE_READY = (1, 2)  # 1 = data good, 2 = "read again" (the datasheet doesn't say more); either way there is data to read
+CODE_READY = (1, 2)  # 1 = data good, 2 = "read again" 
 MANUAL_MODE = 1
 MAX_LENGTH = 512
 CHUNK = 32
@@ -76,6 +76,18 @@ class QRCodeUnit:
         """Stop scanning (let go of the trigger)."""
         self._write(TRIGGER_REG, 0)
 
+    def close(self):
+        """Leave the scanner idle in its default mode, disconnect the mux, and release the bus."""
+        try:
+            self.stop()
+            self._write(STATUS_REG, 0)  # drop any code nobody read
+            self._write(MODE_REG, AUTO_MODE)
+            if self.mux_channel is not None:
+                self.bus.write_byte(self.mux_address, 0)  # no channels selected
+        except OSError:
+            pass
+        self.bus.close()
+
     def firmware_version(self):
         return self._read(VERSION_REG, 1)[0]
 
@@ -103,6 +115,7 @@ def main():
     parser.add_argument("--set-address", type=lambda s: int(s, 0))
     parser.add_argument("--mux-channel", type=int, help="0-7, if the unit is behind a TCA9548A")
     parser.add_argument("--mux-address", type=lambda s: int(s, 0), default=MUX_ADDRESS)
+    parser.add_argument("--poll", type=float, default=0.1, help="seconds between checks for a scanned code")
     parser.add_argument("--debug", action="store_true", help="print the status and mode registers twice a second")
     args = parser.parse_args()
 
@@ -121,11 +134,16 @@ def main():
             print(f"status={unit._read(STATUS_REG, 1)[0]} (1 or 2 = code ready)  mode={unit._read(MODE_REG, 1)[0]} (1 = manual)  length={length[0] + length[1] * 256}")
             time.sleep(0.5)
     print("Scan something (Ctrl-C to stop)")
-    while True:
-        code = unit.read_code()
-        if code:
-            print(code)
-        time.sleep(0.02)
+    try:
+        while True:
+            code = unit.read_code()
+            if code:
+                print(code)
+            time.sleep(args.poll)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        unit.close()
 
 
 if __name__ == "__main__":

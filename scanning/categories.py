@@ -1,8 +1,9 @@
-"""Look up the waste category (trash, recycling or compost) for a scanned barcode."""
+"""Look up the product and waste category (trash, recycling or compost) for a scanned barcode."""
 
-import csv
+import json
 
 CATEGORIES = {"trash", "recycling", "compost"}
+UNKNOWN = {"name": "unknown", "category": "unknown"}
 
 
 def normalize(barcode):
@@ -10,17 +11,28 @@ def normalize(barcode):
     return barcode.strip().lstrip("0")
 
 
-def load_categories(path):
-    """Read a CSV with `barcode,category` columns into {normalized barcode: category}."""
-    table = {}
-    with open(path, newline="") as f:
-        for row in csv.DictReader(f):
-            category = row["category"].strip().lower()
-            if category not in CATEGORIES:
-                raise ValueError(f"{row['barcode']}: category must be one of {sorted(CATEGORIES)}, got {category!r}")
-            table[normalize(row["barcode"])] = category
-    return table
+def _no_duplicate_keys(pairs):
+    keys = [key for key, _ in pairs]
+    repeated = sorted({key for key in keys if keys.count(key) > 1})
+    if repeated:
+        raise ValueError(f"listed more than once: {repeated}")
+    return dict(pairs)
 
 
-def lookup(table, barcode):
-    return table.get(normalize(barcode), "unknown")
+def load_items(path):
+    """Read {"barcode": {"name": ..., "category": ...}} from a JSON file into {normalized barcode: item}."""
+    with open(path) as f:
+        raw = json.load(f, object_pairs_hook=_no_duplicate_keys)
+    items = {}
+    for barcode, item in raw.items():
+        if item.get("category") not in CATEGORIES:
+            raise ValueError(f"{barcode}: category must be one of {sorted(CATEGORIES)}, got {item.get('category')!r}")
+        if normalize(barcode) in items:
+            raise ValueError(f"{barcode}: same barcode as another entry (they differ only by leading zeros)")
+        items[normalize(barcode)] = item
+    return items
+
+
+def lookup(items, barcode):
+    """The item for this barcode, or UNKNOWN if it isn't listed."""
+    return items.get(normalize(barcode), UNKNOWN)

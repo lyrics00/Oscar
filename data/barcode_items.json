@@ -1,0 +1,7 @@
+{
+  "TODO-welchs-fruit-snacks": {"name": "Welch's fruit snacks", "category": "trash"},
+  "TODO-cookies": {"name": "Cookies", "category": "trash"},
+  "TODO-cereal-bar": {"name": "Cereal bar", "category": "trash"},
+  "TODO-chip-bag": {"name": "Chip bag", "category": "trash"},
+  "TODO-mayo-bottle": {"name": "Mayo bottle", "category": "recycling"}
+}
