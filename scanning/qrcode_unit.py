@@ -31,6 +31,7 @@ ADDRESS_REG = 0x00FF
 DATA_REG = 0x1000          # up to 512 bytes
 
 CODE_READY = (1, 2)  # 1 = data good, 2 = "read again" 
+AUTO_MODE = 0
 MANUAL_MODE = 1
 MAX_LENGTH = 512
 CHUNK = 32
