@@ -37,3 +37,6 @@ def main():
     servo.set_angle(args.angle)
     sleep(10) # Keep the servo at the set angle for 10 seconds
     servo.close()
+
+if __name__ == "__main__":
+    main()
