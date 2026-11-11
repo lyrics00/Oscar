@@ -4,7 +4,9 @@ Docstring for actuators.servo
     This module provides functions to control a servo actuator.
 '''
 
+from turtle import right
 from gpiozero import AngularServo
+import argparse
 
 TICK_CONVERT = 64 / 125_000_000
 
@@ -24,4 +26,12 @@ class Servo:
         self.servo.angle = angle = max(0, min(180, angle))  # Clamp angle between 0 and 180
     def close(self):
         self.servo.close()
-    
+
+def main():
+    args = argparse.ArgumentParser()
+    args.add_argument("--servo", choices=SERVOS.keys(), required=True, help="Which servo to control", default="middle")
+    args.add_argument("--angle", type=float, required=True, help="Angle to set the servo to (0-180 degrees)", default=90.0)
+    args = args.parse_args()
+    servo = Servo(SERVOS[args.servo]["pin"], SERVOS[args.servo]["min_ticks"], SERVOS[args.servo]["max_ticks"])
+    servo.set_angle(args.angle)
+    servo.close()
