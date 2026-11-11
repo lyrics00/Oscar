@@ -1,0 +1,35 @@
+'''
+Docstring for actuators.led
+
+    This module provides functions to control an LED actuator.
+'''
+
+
+
+from time import time
+
+
+class LED:
+    def __init__(self, pin):
+        self.pin = pin
+        # Initialize the GPIO pin for output (this is a placeholder, actual implementation may vary)
+        # GPIO.setup(self.pin, GPIO.OUT)
+
+    def on(self):
+        # Turn the LED on (this is a placeholder, actual implementation may vary)
+        # GPIO.output(self.pin, GPIO.HIGH)
+        print(f"LED on pin {self.pin} turned ON")
+
+    def off(self):
+        # Turn the LED off (this is a placeholder, actual implementation may vary)
+        # GPIO.output(self.pin, GPIO.LOW)
+        print(f"LED on pin {self.pin} turned OFF")
+
+    def flashing(self, duration=2.0, interval=0.5):
+        # Flash the LED for a specified duration (this is a placeholder, actual implementation may vary)
+        while duration > 0:
+            self.on()
+            time.sleep(interval)
+            self.off()
+            duration -= interval
+            
