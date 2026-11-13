@@ -32,7 +32,11 @@ class Bin:
     servo: Servo
 
 def wait_for_drop(bins):
-    """Block until a beam breaks and return that bin."""
+    """Block until a beam breaks and return that bin. A beam that is already broken doesn't count."""
+    if any(b.beam.is_broken() for b in bins):
+        print("a beam is already broken, waiting for it to clear")
+        while any(b.beam.is_broken() for b in bins):
+            time.sleep(BEAM_POLL_S)
     while True:
         for b in bins:
             if b.beam.is_broken():
