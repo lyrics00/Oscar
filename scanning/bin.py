@@ -2,10 +2,10 @@
 
 import json
 import time
-from concurrent.futures import process
 from dataclasses import dataclass
 from pathlib import Path
 
+from analysis.barcode_processing import process
 from actuators.led import LED, LEDS
 from scanning.break_beam import BreakBeamSensor
 from scanning.qrcode_unit import QRCodeUnit
@@ -14,8 +14,9 @@ from scanning import categories
 
 ITEMS_FILE = Path("data/barcode_items.json")
 LOG_FILE = Path("output/barcode/scans.jsonl")
-POLL_S = 0.1
+POLL_S = 0.3  # seconds between scanner reads
 BEAM_POLL_S = 0.005
+COOLDOWN_S = 0.5  # pause after the beam clears, so flicker doesn't start another scan
 SCAN_WINDOW_S = 2.0  # how long a scanner stays on after its beam breaks
 SERVO = Servo(SERVOS["right"]["pin"], SERVOS["right"]["min_ticks"], SERVOS["right"]["max_ticks"])
 BARCODE_SCANNER = QRCodeUnit(bus=1, address=0x21, mux_channel=0)
@@ -42,6 +43,7 @@ def wait_for_drop(bins):
 def wait_until_clear(b):
     while b.beam.is_broken():
         time.sleep(BEAM_POLL_S)
+    time.sleep(COOLDOWN_S)
 
 
 def scan_window(b, items):
@@ -59,9 +61,9 @@ def scan_window(b, items):
             if code:
                 return process(b.name, code, items)
             time.sleep(POLL_S)
-        LEDS["status"].off()  # Turn off status LED after scanning
         return None
     finally:
+        LEDS["status"].off()  # Turn off status LED after scanning, whatever the result
         try:
             b.unit.manual_mode()
         except OSError:

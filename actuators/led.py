@@ -6,7 +6,7 @@ Docstring for actuators.led
 
 
 
-from time import time
+import time
 
 LED_ARGS = {
     "status": {"pin": 23},  # Example GPIO pin for the status LED
