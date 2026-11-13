@@ -1,0 +1,123 @@
+"""One bin: the barcode scanner and the break-beam sensor that watch it."""
+
+from concurrent.futures import process
+from dataclasses import dataclass
+from time import time
+from json import json
+from anyio import Path
+
+from actuators.led import LED, LEDS
+from scanning.break_beam import BreakBeamSensor
+from scanning.qrcode_unit import QRCodeUnit
+from actuators.servo import Servo, SERVOS
+from scanning import categories
+
+ITEMS_FILE = Path("data/barcode_items.json")
+LOG_FILE = Path("output/barcode/scans.jsonl")
+POLL_S = 0.1
+BEAM_POLL_S = 0.005
+SCAN_WINDOW_S = 2.0  # how long a scanner stays on after its beam breaks
+SERVO = Servo(SERVOS["right"]["pin"], SERVOS["right"]["min_ticks"], SERVOS["right"]["max_ticks"])
+BARCODE_SCANNER = QRCodeUnit(bus=1, address=0x21, mux_channel=0)
+BREAK_SENSOR = BreakBeamSensor(pin=17)  # GPIO pin for the break-beam sensor
+
+
+
+@dataclass
+class Bin:
+    name: str  # "trash", "recycling" or "compost"
+    unit: QRCodeUnit
+    beam: BreakBeamSensor
+    servo: Servo
+
+def wait_for_drop(bins):
+    """Block until a beam breaks and return that bin."""
+    while True:
+        for b in bins:
+            if b.beam.is_broken():
+                return b
+        time.sleep(BEAM_POLL_S)
+
+
+def wait_until_clear(b):
+    while b.beam.is_broken():
+        time.sleep(BEAM_POLL_S)
+
+
+def scan_window(b, items):
+    """Scan for up to SCAN_WINDOW_S. Returns a record, or None if no code was read."""
+    try:
+        LEDS["status"].on()  # Turn on status LED to indicate scanning
+        b.unit.auto_mode()
+        deadline = time.monotonic() + SCAN_WINDOW_S
+        while time.monotonic() < deadline:
+            try:
+                code = b.unit.read_code()
+            except OSError as e:
+                print(f"{b.name}: read failed ({e})")
+                code = None
+            if code:
+                return process(b.name, code, items)
+            time.sleep(POLL_S)
+        LEDS["status"].off()  # Turn off status LED after scanning
+        return None
+    finally:
+        try:
+            b.unit.manual_mode()
+        except OSError:
+            pass
+
+
+def give_feedback(b, record, correct):
+    if record is None:
+        print(f"{b.name}: no code read during scan window")
+        #TODO: Handle the case where code is not read. Prompt user to move card to adjust barcode. Light up the LED (Flashing status) to indicate that the scan failed.
+        LEDS["status"].flashing()
+    elif correct:
+        print(f"{b.name}: correct scan")
+        #TODO: Light up the LED (solid green) to indicate that the scan was successful. activate buzzer to indicate that the scan was successful. activate servo to drop item into bin.
+        LEDS["success"].on()
+        bin.servo.activate()  # Activate the servo to drop the item into the bin
+    else:
+        print(f"{b.name}: incorrect scan")
+        #TODO: Light up the LED (flashing red) to indicate that the scan failed. activate buzzer to indicate that the scan failed. activate servo to drop item into bin.
+        LEDS["error"].flashing()
+
+def correct_answer(record_category, barcode_scanner_category):
+    """
+    Check if the scanned barcode category matches the expected category.
+    Returns True if they match, False otherwise.
+    """
+    if record_category == "unknown":
+        return False # If the scanned item is unknown, we cannot determine if it's correct or not.
+    return record_category == barcode_scanner_category
+
+def log(record):
+    with open(LOG_FILE, "a") as f:
+        f.write(json.dumps(record) + "\n")
+
+def main():
+    '''
+    Docstring for main
+
+    Test one bin with a scanner and a break-beam sensor. Run this script directly to test the bin.
+    '''
+    bin = Bin("trash", BARCODE_SCANNER, BREAK_SENSOR, SERVO)
+    items = categories.load_items(ITEMS_FILE)
+    try:
+        while True:
+            b = wait_for_drop([bin])
+            print(f"{b.name}: beam broken, starting scan")
+            record = scan_window(b, items)
+            correct = record is not None and correct_answer(record["category"], b.name)
+            give_feedback(b, record, correct)
+            if record:
+                print(f"{b.name}: {record['name']} ({record['barcode']}) -> {record['category']}")
+                log(record)
+            wait_until_clear(b)
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()

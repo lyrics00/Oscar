@@ -8,6 +8,11 @@ Docstring for actuators.led
 
 from time import time
 
+LEDS = {
+    "status": {"pin": 23},  # Example GPIO pin for the status LED
+    "error": {"pin": 24},  # Example GPIO pin for the error LED
+    "success": {"pin": 25},  # Example GPIO pin for the success LED
+}
 
 class LED:
     def __init__(self, pin):

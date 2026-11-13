@@ -19,6 +19,7 @@ import time
 from gpiozero import DigitalInputDevice
 
 DEFAULT_PIN = 17
+TIME_OUT = 0.5  # seconds to wait after beam is broken before breaking the beam again (to avoid double-counting)
 
 
 class BreakBeamSensor:
@@ -30,6 +31,9 @@ class BreakBeamSensor:
         """True while something is blocking the beam."""
         pin_is_low = self.input.is_active  # with pull_up=True, "active" means the pin is low
         return pin_is_low == self.broken_when_low
+    def cooldown(self):
+        """Wait a bit to avoid double-counting the same item."""
+        time.sleep(TIME_OUT)
 
 
 def main():
@@ -46,7 +50,7 @@ def main():
         if broken != was_broken:
             print("beam BROKEN" if broken else "beam clear")
             was_broken = broken
-        time.sleep(0.005)
+            time.sleep(0.5)
 
 
 if __name__ == "__main__":

@@ -4,12 +4,11 @@ Docstring for pipelines.full_pipeline
 Full pipeline for the Oscar project, combining barcode scanning and other processing steps.
 '''
 
-from concurrent.futures import process
-import json
-import time
-from anyio import Path
+from pathlib import Path
 
+from analysis.barcode_processing import process
 from scanning import categories
+from scanning.bin import Bin, wait_for_drop, wait_until_clear, scan_window, give_feedback, log, correct_answer
 from scanning.break_beam import BreakBeamSensor
 from scanning.qrcode_unit import QRCodeUnit
 
@@ -20,62 +19,40 @@ BREAKBEAM_SENSORS = [("trash", 17), ("recycling", 27), ("compost", 22)]  # GPIO 
 ITEMS_FILE = Path("data/barcode_items.json")
 LOG_FILE = Path("output/barcode/scans.jsonl")
 POLL_S = 0.1
-REPEAT_S = 2.0  # a unit rescans a code that stays in view; ignore repeats this long
+BEAM_POLL_S = 0.005
+SCAN_WINDOW_S = 2.0  # how long a scanner stays on after its beam breaks
 
-def correct_answer(record_category, barcode_scanner_category):
-    """
-    Check if the scanned barcode category matches the expected category.
-    Returns True if they match, False otherwise.
-    """
-    if record_category == "unknown":
-        return False # If the scanned item is unknown, we cannot determine if it's correct or not.
-    return record_category == barcode_scanner_category
-        
 
 def main():
     items = categories.load_items(ITEMS_FILE)
-    barcode_units = [(name, QRCodeUnit(bus, address, mux_channel)) for name, bus, address, mux_channel in SCANNERS]
-    breakbeam_sensors = [(name, BreakBeamSensor(pin)) for name, pin in BREAKBEAM_SENSORS]
+    beam_pins = dict(BREAKBEAM_SENSORS)
+    bins = [Bin(name, QRCodeUnit(bus, address, mux_channel), BreakBeamSensor(beam_pins[name]))
+            for name, bus, address, mux_channel in SCANNERS]
 
-    for name, unit in barcode_units:
+    for b in bins:
         try:
-            unit.manual_mode()
+            b.unit.manual_mode()
         except OSError as e:
-            print(f"{name}: no scanner found ({e})")
+            print(f"{b.name}: no scanner found ({e})")
     LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
 
-    while True:
-        for name, sensor, i in enumerate(breakbeam_sensors):
-            if sensor.is_broken():
-                print(f"{name}: beam broken, starting scan")
-                barcode_unit = barcode_units[i]
-                unit = barcode_unit[1]
-                barcode_name = barcode_unit[0]
-                record = None
-                unit.auto_mode() 
-                # Start scanning for a short period
-                start_time = time.monotonic()
-                while time.monotonic() - start_time < REPEAT_S:
-                    try:
-                        code = unit.read_code()
-                        if code:
-                            record = process(barcode_name, code, items)
-                            print(f"{barcode_name}: {record['name']} ({code}) -> {record['category']}")
-                            with open(LOG_FILE, "a") as f:
-                                f.write(json.dumps(record) + "\n")
-                            unit.manual_mode()  # Stop scanning after a successful read
-                            break  # Stop scanning after a successful read
-                    except OSError as e:
-                        print(f"{barcode_name}: read failed ({e})")
-                        continue
-                if code is None:
-                    print(f"{barcode_name}: no code read during scan window")
-                    #TODO: Handle the case where code is not read. Prompt user to move card to adjust barcode. Light up the LED (Flashing red) to indicate that the scan failed.
-                correct = correct_answer(record["category"], barcode_name) if record else False
-                if correct:
-                    print(f"{barcode_name}: correct scan")
-                    #TODO: Light up the LED (solid green) to indicate that the scan was successful. activate buzzer to indicate that the scan was successful. activate servo to drop item into bin.
+    try:
+        while True:
+            b = wait_for_drop(bins)
+            print(f"{b.name}: beam broken, starting scan")
+            record = scan_window(b, items)
+            correct = record is not None and correct_answer(record["category"], b.name)
+            give_feedback(b, record, correct)
+            if record:
+                print(f"{b.name}: {record['name']} ({record['barcode']}) -> {record['category']}")
+                log(record)
+            wait_until_clear(b)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        for b in bins:
+            b.unit.close()
 
-                else:
-                    print(f"{barcode_name}: incorrect scan")
-                    #TODO: Light up the LED (flashing red) to indicate that the scan failed. activate buzzer to indicate that the scan failed. activate servo to drop item into bin.
+
+if __name__ == "__main__":
+    main()
