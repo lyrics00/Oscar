@@ -1,9 +1,9 @@
 """One bin: the barcode scanner and the break-beam sensor that watch it."""
 
+import json
 from concurrent.futures import process
 from dataclasses import dataclass
 from time import time
-from json import json
 from anyio import Path
 
 from actuators.led import LED, LEDS

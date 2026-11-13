@@ -29,7 +29,8 @@ class Servo:
         self.max_ticks = max_ticks
         self._busy = threading.Lock()  # held while the gate is swinging
     def set_angle(self, angle):
-        self.servo.angle = angle = max(0, min(180, angle))  # Clamp angle between 0 and 180
+        self.servo.angle = angle = max(-90, min(90, angle))  # Clamp angle between -90 and 90
+        self.servo.angle = angle = max(-90, min(90, angle))  # Clamp angle between -90 and 90
     def close(self):
         with self._busy:  # wait for a swing in progress to finish
             self.servo.close()
@@ -51,11 +52,16 @@ class Servo:
             self._busy.release()
 def main():
     args = argparse.ArgumentParser()
-    args.add_argument("--servo", choices=SERVOS.keys(), required=True, help="Which servo to control", default="right")
-    args.add_argument("--angle", type=float, required=True, help="Angle to set the servo to (0-180 degrees)", default=90.0)
+    args.add_argument("--servo", choices=SERVOS.keys(), help="Which servo to control", default="right")
+    args.add_argument("--angle", type=float, help="Angle to set the servo to (-90 to 90 degrees)", default=90.0)
+    args.add_argument("--servo", choices=SERVOS.keys(), help="Which servo to control", default="right")
+    args.add_argument("--angle", type=float, help="Angle to set the servo to (-90 to 90 degrees)", default=90.0)
     args = args.parse_args()
     servo = Servo(SERVOS[args.servo]["pin"], SERVOS[args.servo]["min_ticks"], SERVOS[args.servo]["max_ticks"])
+    sleep(2)
+    sleep(2)
     servo.set_angle(args.angle)
+    sleep(2) # Keep the servo at the set angle for 3 seconds
     sleep(Servo.travel_time(0, args.angle))  # Wait for the servo to reach the desired angle
     servo.close()
 
