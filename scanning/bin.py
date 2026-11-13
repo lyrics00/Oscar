@@ -19,7 +19,7 @@ BEAM_POLL_S = 0.005
 COOLDOWN_S = 0.5  # pause after the beam clears, so flicker doesn't start another scan
 SCAN_WINDOW_S = 2.0  # how long a scanner stays on after its beam breaks
 SERVO = Servo(SERVOS["right"]["pin"], SERVOS["right"]["min_ticks"], SERVOS["right"]["max_ticks"])
-BARCODE_SCANNER = QRCodeUnit(bus=1, address=0x21, mux_channel=0)
+BARCODE_SCANNER = QRCodeUnit(bus=1, address=0x21, mux_channel=None)  # None = no mux, wired straight to the Pi
 BREAK_SENSOR = BreakBeamSensor(pin=17)  # GPIO pin for the break-beam sensor
 
 
@@ -54,7 +54,8 @@ def scan_window(b, items):
     """Scan for up to SCAN_WINDOW_S. Returns a record, or None if no code was read."""
     try:
         LEDS["status"].on()  # Turn on status LED to indicate scanning
-        b.unit.auto_mode()
+        b.unit.manual_mode()
+        b.unit.start()  # same as pressing the trigger button, held until stop()
         deadline = time.monotonic() + SCAN_WINDOW_S
         while time.monotonic() < deadline:
             try:
@@ -69,7 +70,7 @@ def scan_window(b, items):
     finally:
         LEDS["status"].off()  # Turn off status LED after scanning, whatever the result
         try:
-            b.unit.manual_mode()
+            b.unit.stop()  # let go of the trigger
         except OSError:
             pass
 
