@@ -1,10 +1,10 @@
 """One bin: the barcode scanner and the break-beam sensor that watch it."""
 
 import json
+import time
 from concurrent.futures import process
 from dataclasses import dataclass
-from time import time
-from anyio import Path
+from pathlib import Path
 
 from actuators.led import LED, LEDS
 from scanning.break_beam import BreakBeamSensor
@@ -77,7 +77,7 @@ def give_feedback(b, record, correct):
         print(f"{b.name}: correct scan")
         #TODO: Light up the LED (solid green) to indicate that the scan was successful. activate buzzer to indicate that the scan was successful. activate servo to drop item into bin.
         LEDS["success"].on()
-        bin.servo.activate()  # Activate the servo to drop the item into the bin
+        b.servo.activate()  # Activate the servo to drop the item into the bin
     else:
         print(f"{b.name}: incorrect scan")
         #TODO: Light up the LED (flashing red) to indicate that the scan failed. activate buzzer to indicate that the scan failed. activate servo to drop item into bin.

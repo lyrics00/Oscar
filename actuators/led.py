@@ -8,7 +8,7 @@ Docstring for actuators.led
 
 from time import time
 
-LEDS = {
+LED_ARGS = {
     "status": {"pin": 23},  # Example GPIO pin for the status LED
     "error": {"pin": 24},  # Example GPIO pin for the error LED
     "success": {"pin": 25},  # Example GPIO pin for the success LED
@@ -37,4 +37,5 @@ class LED:
             time.sleep(interval)
             self.off()
             duration -= interval
-            
+
+LEDS = {name: LED(info["pin"]) for name, info in LED_ARGS.items()}

@@ -4,7 +4,7 @@ Docstring for actuators.servo
     This module provides functions to control a servo actuator.
 '''
 
-from turtle import right
+
 from gpiozero import AngularServo
 import argparse
 import threading
