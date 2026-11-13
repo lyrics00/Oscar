@@ -7,10 +7,22 @@ Docstring for actuators.servo
 
 from gpiozero import AngularServo
 import argparse
+import subprocess
 import threading
 from time import sleep
 
 TICK_CONVERT = 64 / 125_000_000
+
+
+def pigpio_factory():
+    """Hardware-timed PWM, so the servo doesn't jitter. Starts the pigpiod daemon if it isn't running."""
+    from gpiozero.pins.pigpio import PiGPIOFactory  # imported here so this file still loads off the Pi
+    try:
+        return PiGPIOFactory()
+    except OSError:
+        subprocess.run(["sudo", "pigpiod"])
+        sleep(1)
+        return PiGPIOFactory()
 
 SERVOS = {
     "left": {"pin": 13, "min_ticks": 800, "max_ticks": 4550},
@@ -24,7 +36,8 @@ class Servo:
     def __init__(self, pin, min_ticks, max_ticks):
         self.pin = pin
         self.servo = AngularServo(pin, min_pulse_width=min_ticks * TICK_CONVERT,
-            max_pulse_width=max_ticks * TICK_CONVERT, min_angle=0, max_angle=180)
+            max_pulse_width=max_ticks * TICK_CONVERT, min_angle=0, max_angle=180,
+            pin_factory=pigpio_factory())
         self.min_ticks = min_ticks
         self.max_ticks = max_ticks
         self._busy = threading.Lock()  # held while the gate is swinging

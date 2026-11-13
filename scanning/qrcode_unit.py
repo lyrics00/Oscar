@@ -43,7 +43,6 @@ class QRCodeUnit:
         self.address = address
         self.mux_channel = mux_channel
         self.mux_address = mux_address
-        self._old_code = None  # the last scan, which the scanner keeps until a new one replaces it
 
     def _select_channel(self):
         """Switch the multiplexer to this unit's channel (one bit per channel in a single byte)."""
@@ -70,9 +69,10 @@ class QRCodeUnit:
         self._write(MODE_REG, MANUAL_MODE)
 
     def start(self):
-        """Press the trigger: decode, retrying, until stop(). Manual mode only. Ignores the old code."""
-        self._old_code = self._current_code()  # clearing the status doesn't remove it, so remember it and skip it
+        """Press the trigger: decode, retrying, until stop(). Manual mode only. Flushes the old code first."""
         self._write(STATUS_REG, 0)
+        self._write(LENGTH_REG, 0)  # length is 2 bytes, low first
+        self._write(LENGTH_REG + 1, 0)
         self._write(TRIGGER_REG, 1)
 
     def stop(self):
@@ -96,15 +96,6 @@ class QRCodeUnit:
 
     def read_code(self):
         """The newly scanned code as text, or None if there isn't a new one."""
-        code = self._current_code()
-        if code is None:
-            self._old_code = None  # the scanner cleared its result, so any code from now on is new
-        elif code == self._old_code:
-            return None
-        return code
-
-    def _current_code(self):
-        """Whatever code the scanner is holding, old or new, or None."""
         if self._read(STATUS_REG, 1)[0] not in CODE_READY:
             return None
         low, high = self._read(LENGTH_REG, 2)
