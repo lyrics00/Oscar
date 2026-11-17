@@ -49,14 +49,15 @@ def main():
     error_led = LEDS["error"]
     success_led = LEDS["success"]
 
-    # Turn on the status LED
-    status_led.on()
-    time.sleep(1)
+    # Light each LED solid for a second, then flash each, so all three wires get tested
+    for led in (status_led, error_led, success_led):
+        led.on()
+        time.sleep(1)
+        led.off()
 
-    # Flash the error LED for 3 seconds
-    error_led.flashing(duration=3.0, interval=0.5)
+    for led in (status_led, error_led, success_led):
+        led.flashing(duration=2.0, interval=0.25)
 
-    # Turn off the success LED
-    success_led.off()
-    status_led.off()
-    error_led.off()
+
+if __name__ == "__main__":
+    main()
