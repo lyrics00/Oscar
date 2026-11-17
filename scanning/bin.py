@@ -18,14 +18,6 @@ POLL_S = 0.3  # seconds between scanner reads
 BEAM_POLL_S = 0.005
 COOLDOWN_S = 0.5  # pause after the beam clears, so flicker doesn't start another scan
 SCAN_WINDOW_S = 2.0  # how long a scanner stays on after its beam breaks
-SERVO = Servo(SERVOS["right"]["pin"], SERVOS["right"]["min_ticks"], SERVOS["right"]["max_ticks"])
-BARCODE_SCANNER = QRCodeUnit(bus=1, address=0x21, mux_channel=None)  # None = no mux, wired straight to the Pi
-BREAK_SENSOR = BreakBeamSensor(pin=17)  # GPIO pin for the break-beam sensor
-leds = {
-    "status": LED(LEDS["status"].pin),
-    "error": LED(LEDS["error"].pin),
-    "success": LED(LEDS["success"].pin),
-}
 
 
 @dataclass
@@ -113,7 +105,13 @@ def main():
 
     Test one bin with a scanner and a break-beam sensor. Run this script directly to test the bin.
     '''
-    bin = Bin("trash", BARCODE_SCANNER, BREAK_SENSOR, SERVO)
+    
+    #intialize servo and bin
+    servo = SERVOS["right"]
+    bin = Bin("trash",
+              QRCodeUnit(bus=1, address=0x21, mux_channel=None),  # None = no mux, wired straight to the Pi
+              BreakBeamSensor(pin=17),
+              Servo(servo["pin"], servo["min_ticks"], servo["max_ticks"]))
     items = categories.load_items(ITEMS_FILE)
     try:
         while True:
