@@ -58,3 +58,5 @@ def main():
 
     # Turn off the success LED
     success_led.off()
+    status_led.off()
+    error_led.off()
