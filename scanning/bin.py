@@ -17,6 +17,7 @@ LOG_FILE = Path("output/barcode/scans.jsonl")
 POLL_S = 0.3  # seconds between scanner reads
 BEAM_POLL_S = 0.005
 COOLDOWN_S = 0.5  # pause after the beam clears, so flicker doesn't start another scan
+SUCCESS_LED_S = 1.0  # how long the green LED stays lit after a correct scan
 SCAN_WINDOW_S = 2.0  # how long a scanner stays on after its beam breaks
 
 
@@ -81,6 +82,8 @@ def give_feedback(b, record, correct):
         #TODO: Light up the LED (solid green) to indicate that the scan was successful. activate buzzer to indicate that the scan was successful. activate servo to drop item into bin.
         LEDS["success"].on()
         b.servo.activate()  # Activate the servo to drop the item into the bin
+        time.sleep(SUCCESS_LED_S)
+        LEDS["success"].off()
     else:
         print(f"{b.name}: incorrect scan")
         #TODO: Light up the LED (flashing red) to indicate that the scan failed. activate buzzer to indicate that the scan failed. activate servo to drop item into bin.

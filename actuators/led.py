@@ -14,7 +14,6 @@ LED_ARGS = {
     "error": {"pin": 24},  # Example GPIO pin for the error LED
     "success": {"pin": 25},  # Example GPIO pin for the success LED
 }
-GPIO = gpiozero.Device.pin_factory.pin_class  # Placeholder for GPIO pin setup, actual implementation may vary
 
 class LED:
     def __init__(self, pin):
@@ -39,15 +38,16 @@ class LED:
             self.on()
             time.sleep(interval)
             self.off()
-            duration -= interval
+            time.sleep(interval)  # dark phase, otherwise it looks solid
+            duration -= 2 * interval  # one full on+off cycle
 
 LEDS = {name: LED(info["pin"]) for name, info in LED_ARGS.items()}
 
 def main():
-    # Example usage of the LED class
-    status_led = LED(LEDS["status"].pin)
-    error_led = LED(LEDS["error"].pin)
-    success_led = LED(LEDS["success"].pin)
+    # Reuse the LEDS above: a second LED on the same pin raises GPIOPinInUse
+    status_led = LEDS["status"]
+    error_led = LEDS["error"]
+    success_led = LEDS["success"]
 
     # Turn on the status LED
     status_led.on()
