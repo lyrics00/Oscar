@@ -14,7 +14,6 @@ LED_ARGS = {
     "error": {"pin": 24},  # Example GPIO pin for the error LED
     "success": {"pin": 25},  # Example GPIO pin for the success LED
 }
-GPIO = gpiozero.Device.pin_factory.pin_class  # Placeholder for GPIO pin setup, actual implementation may vary
 
 class LED:
     def __init__(self, pin):
@@ -58,3 +57,5 @@ def main():
 
     # Turn off the success LED
     success_led.off()
+    status_led.off()
+    error_led.off()
