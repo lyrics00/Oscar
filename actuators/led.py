@@ -45,9 +45,9 @@ LEDS = {name: LED(info["pin"]) for name, info in LED_ARGS.items()}
 
 def main():
     # Example usage of the LED class
-    status_led = LEDS["status"]
-    error_led = LEDS["error"]
-    success_led = LEDS["success"]
+    status_led = LED(LEDS["status"].pin)
+    error_led = LED(LEDS["error"].pin)
+    success_led = LED(LEDS["success"].pin)
 
     # Turn on the status LED
     status_led.on()

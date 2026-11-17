@@ -21,7 +21,11 @@ SCAN_WINDOW_S = 2.0  # how long a scanner stays on after its beam breaks
 SERVO = Servo(SERVOS["right"]["pin"], SERVOS["right"]["min_ticks"], SERVOS["right"]["max_ticks"])
 BARCODE_SCANNER = QRCodeUnit(bus=1, address=0x21, mux_channel=None)  # None = no mux, wired straight to the Pi
 BREAK_SENSOR = BreakBeamSensor(pin=17)  # GPIO pin for the break-beam sensor
-
+leds = {
+    "status": LED(LEDS["status"].pin),
+    "error": LED(LEDS["error"].pin),
+    "success": LED(LEDS["success"].pin),
+}
 
 
 @dataclass
