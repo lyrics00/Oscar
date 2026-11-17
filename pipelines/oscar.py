@@ -12,9 +12,9 @@ from scanning.qrcode_unit import QRCodeUnit
 from actuators.led import LEDS, LED
 
 bins = [
-    {"name": "trash", "bus": 1, "address": 0x21, "mux_channel": 0, "beam_pin": 17, "servo_pin": 12},
+    {"name": "trash", "bus": 1, "address": 0x21, "mux_channel": 0, "beam_pin": 22, "servo_pin": 12},
     {"name": "recycling", "bus": 1, "address": 0x22, "mux_channel": 1, "beam_pin": 27, "servo_pin": 12},
-    {"name": "compost", "bus": 1, "address": 0x23, "mux_channel": 2, "beam_pin": 22, "servo_pin": 13},]
+    {"name": "compost", "bus": 1, "address": 0x23, "mux_channel": 2, "beam_pin": 17, "servo_pin": 13},]
 
 
 class OscarPipeline:
@@ -30,7 +30,6 @@ class OscarPipeline:
         self.bins = [Bin(b["name"], QRCodeUnit(b["bus"], b["address"], b["mux_channel"]),
                          BreakBeamSensor(b["beam_pin"]), servos[b["servo_pin"]]) for b in bins]
         self.log_file = log_file
-        self.log_file.parent.mkdir(parents=True, exist_ok=True)
 
     def run(self):
         try:
