@@ -51,9 +51,11 @@ class QRCodeUnit:
 
     def _read(self, reg, count):
         self._select_channel()
-        write = i2c_msg.write(self.address, [reg & 0xFF, reg >> 8])
+        # Separate write and read with a STOP between (like M5's Arduino driver), instead of a
+        # repeated start: the Pi's I2C is flaky with repeated starts on clock-stretching devices.
+        self.bus.i2c_rdwr(i2c_msg.write(self.address, [reg & 0xFF, reg >> 8]))
         read = i2c_msg.read(self.address, count)
-        self.bus.i2c_rdwr(write, read)
+        self.bus.i2c_rdwr(read)
         return list(read)
 
     def _write(self, reg, value):
@@ -122,7 +124,10 @@ def main():
     args = parser.parse_args()
 
     unit = QRCodeUnit(args.bus, args.address, args.mux_channel, args.mux_address)
-    print(f"Found unit at {args.address:#04x}, firmware {unit.firmware_version()}")
+    try:
+        print(f"Found unit at {args.address:#04x}, firmware {unit.firmware_version()}")
+    except OSError as e:
+        raise SystemExit(f"No reply from {args.address:#04x} (mux channel {args.mux_channel}, mux {args.mux_address:#04x}): {e}")
     if args.set_address:
         unit.set_address(args.set_address)
         time.sleep(0.1)
