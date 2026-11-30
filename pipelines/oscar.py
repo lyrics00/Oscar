@@ -4,7 +4,10 @@ Docstring for pipelines.oscar
 Full pipeline for the Oscar project, combining barcode scanning and other processing steps. 
 '''
 
+import argparse
+
 from actuators.servo import Servo, SERVOS
+from ui.display import Display, NullDisplay
 from scanning import categories
 from scanning.bin import Bin, log, wait_until_clear, wait_for_drop, scan_window, give_feedback, correct_answer
 from scanning.break_beam import BreakBeamSensor
@@ -18,7 +21,7 @@ bins = [
 
 
 class OscarPipeline:
-    def __init__(self, items_file, log_file):
+    def __init__(self, items_file, log_file, display=None):
         self.items = categories.load_items(items_file)
         # One Servo per physical pin, shared by any bins that name the same pin
         servos = {}
@@ -30,32 +33,51 @@ class OscarPipeline:
         self.bins = [Bin(b["name"], QRCodeUnit(b["bus"], b["address"], b["mux_channel"]),
                          BreakBeamSensor(b["beam_pin"]), servos[b["servo_pin"]]) for b in bins]
         self.log_file = log_file
+        self.display = display or NullDisplay()
+        self._closed = False
 
     def run(self):
         try:
+            self.display.idle()
             while True:
                 b = wait_for_drop(self.bins)
                 print(f"{b.name}: beam broken, starting scan")
+                self.display.scanning(b.name)
                 record = scan_window(b, self.items)
                 correct = record is not None and correct_answer(record["category"], b.name)
+                self.display.result(b.name, record, correct)
                 give_feedback(b, record, correct)
                 if record:
                     print(f"{b.name}: {record['name']} ({record['barcode']}) -> {record['category']}")
                     log(record)
                 wait_until_clear(b)
+                self.display.idle()
         except KeyboardInterrupt:
             pass
         finally:
-            for b in self.bins:
-                b.unit.close()
-            for servo in self.servos:
-                servo.close()
+            self.close()
+
+    def close(self):
+        if self._closed:  # the window closing and run() ending can both get here
+            return
+        self._closed = True
+        for b in self.bins:
+            b.unit.close()
+        for servo in self.servos:
+            servo.close()
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--no-ui", action="store_true", help="run without the screen")
+    parser.add_argument("--windowed", action="store_true", help="show the screen in a window instead of full screen")
+    args = parser.parse_args()
+
     items_file = "data/barcode_items.json"
     log_file = "output/barcode/scans.jsonl"
-    pipeline = OscarPipeline(items_file, log_file)
-    pipeline.run()
+    display = NullDisplay() if args.no_ui else Display(fullscreen=not args.windowed, log_file=log_file)
+    pipeline = OscarPipeline(items_file, log_file, display)
+    display.run(pipeline.run)  # the window runs here, the pipeline in a thread
+    pipeline.close()
 
 if __name__ == "__main__":
     main()
