@@ -1,11 +1,6 @@
 """
 Turn a photo of a retail barcode (UPC-A / EAN-13) into a clean, redrawn one.
 
-Three steps:
-  1. READ   - OpenCV finds the barcode in the photo and gives back its digits.
-  2. ENCODE - the digits are turned into bars using the standard UPC/EAN tables.
-  3. DRAW   - the bars and the digits underneath are drawn by hand.
-
 Run from the project root:
     python -m analysis.barcode_render --image photo.jpg
     python -m analysis.barcode_render --image photo.jpg --out my_barcode.jpg --show
@@ -29,7 +24,7 @@ import numpy as np
 OUT_DIR = "barcode_data/output"
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff"}
 
-# How each digit 0-9 looks as 7 modules (1 = bar, 0 = space) in the left half.
+# How each digit 0-9 in EAN-13/UPC-A is mapped to physical barcode rendering (1 = bar, 0 = space).
 L_CODES = ["0001101", "0011001", "0010011", "0111101", "0100011",
            "0110001", "0101111", "0111011", "0110111", "0001011"]
 # The right half is the left half with bars and spaces swapped.
@@ -40,7 +35,7 @@ PARITY = ["LLLLLL", "LLGLGG", "LLGGLG", "LLGGGL", "LGLLGG",
           "LGGLLG", "LGGGLL", "LGLGLG", "LGLGGL", "LGGLGL"]
 
 
-# --- 1. read -----------------------------------------------------------------
+# 1. read
 
 def check_digit_ok(digits):
     """EAN-13 check: digits weighted 1,3,1,3,... from the left must sum to a multiple of 10."""
@@ -57,7 +52,8 @@ def read_digits(image):
     return digits if check_digit_ok(digits) else None
 
 
-# --- 2. encode ---------------------------------------------------------------
+
+# 2. encode
 
 def encode(digits):
     """13 digits -> 95 modules: start guard, 6 left digits, middle guard, 6 right digits, end guard."""
@@ -66,15 +62,14 @@ def encode(digits):
     right = "".join(R_CODES[int(d)] for d in digits[7:])
     return [int(bit) for bit in "101" + left + "01010" + right + "101"]
 
-
-# --- 3. draw -----------------------------------------------------------------
+# 3. render
 
 def render(modules, digits, module_px=4, height_px=160, quiet_zone=10, margin_px=12):
     """Bars on white with the digits underneath (UPC-A layout if the number starts with 0)."""
     text_px = module_px * 11
     width = (len(modules) + 2 * quiet_zone) * module_px
     img = np.full((height_px + text_px + 2 * margin_px, width + 2 * margin_px), 255, np.uint8)
-    x_of = lambda module: margin_px + (quiet_zone + module) * module_px  # left edge of a module
+    x_of = lambda module: margin_px + (quiet_zone + module) * module_px 
 
     for i, bar in enumerate(modules):
         if bar:
@@ -100,7 +95,7 @@ def render(modules, digits, module_px=4, height_px=160, quiet_zone=10, margin_px
     return img
 
 
-# --- saving ------------------------------------------------------------------
+# 4. utilities
 
 def next_numbered_path(out_dir):
     """barcode_rendered_001.jpg, _002.jpg, ... one past the highest number already in out_dir."""
@@ -117,8 +112,7 @@ def find_images(directory):
 
 
 def render_file(photo, args, path=None):
-    """Read one photo, redraw its barcode and save it to path (default: --out, else the next number in
-    --out-dir). Returns True on success, else prints why and returns False."""
+    """Read one photo, redraw its barcode and save it to path. Returns True on success, else prints why and returns False."""
     image = cv2.imread(photo)
     if image is None:
         print(f"{photo}: could not read the image")
@@ -132,8 +126,8 @@ def render_file(photo, args, path=None):
     return render_id(photo, args, path, digits)
 
 def render_id(photo, args, path, digits):
-    """Redraw a barcode from its digits and save it to path (default: --out, else the next number in
-    --out-dir). Returns True on success, else prints why and returns False."""
+    """Redraw a barcode from its digits and save it to path. 
+    Returns True on success, else prints why and returns False."""
     out = render(encode(digits), digits, args.module_px, args.height)
     path = path or args.out or next_numbered_path(args.out_dir)
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
@@ -144,9 +138,11 @@ def render_id(photo, args, path, digits):
         cv2.waitKey(0)
         cv2.destroyAllWindows()
     return True
+
 def generate_random_id():
-    """Generate a random valid EAN-13 / UPC-A code as a string of 13 digits."""
-    digits = [2, *(random.randint(0, 9) for _ in range(11))] # first digit 2 to prevent conflict with real UPC-A codes.
+    """Generate a random valid UPC-A code leading 0 marks UPC-A.
+    Its first UPC-A digit is 2, the number system reserved for in-store use, so it can't match a real product."""
+    digits = [0, 2, *(random.randint(0, 9) for _ in range(10))]  # leading 0 = UPC-A, then 2 = in-store
     check_digit = (10 - sum(d * (3 if i % 2 else 1) for i, d in enumerate(digits)) % 10) % 10
     digits.append(check_digit)
     return "".join(str(d) for d in digits)
