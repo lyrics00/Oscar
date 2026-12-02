@@ -6,7 +6,7 @@ Buzzer actuator module for controlling a buzzer device. Sound plays when guess i
 
 import time
 import gpiozero
-from gpiozero import Tone
+from gpiozero.tones import Tone  # Tone lives in gpiozero.tones, not at the top level
 PIN = 6 #Buzzer GPIO pin = 6 on schematic
 
 class Buzzer:
@@ -21,15 +21,13 @@ class Buzzer:
         """
         Plays a sound indicating a correct guess.
         """
-        # Code to activate buzzer for correct guess
-        self.buzzer.play(["C6", "E6", "G6"])
+        self.play([("C6", 0.5), ("E6", 0.5), ("G6", 1)], tempo=240) 
 
     def play_incorrect_sound(self):
         """
         Plays a sound indicating an incorrect guess.
         """
-        # Code to activate buzzer for incorrect guess
-        self.buzzer.play(["G5", "C5"])
+        self.play([("G5", 1), ("C5", 2)], tempo=240)  
 
     def play(self, notes, tempo=100):
         """
@@ -40,7 +38,7 @@ class Buzzer:
         """
         beat_duration = 60 / tempo  # Duration of one beat in seconds
         for note, duration in notes:
-            if Tone(note) == "rest":
+            if note == "rest":
                 time.sleep(duration * beat_duration)
             else:
                 self.buzzer.play(note)
@@ -51,10 +49,14 @@ def main():
     buzzer = Buzzer()
     # Play a correct sound
     buzzer.play_correct_sound()
-    time.sleep(1)  # Wait for a second
+    time.sleep(1)  
     # Play an incorrect sound
     buzzer.play_incorrect_sound()
-    time.sleep(1)  # Wait for a second
-    # Play a custom sequence of notes
+    time.sleep(1)  
+    # custom sequence of notes
     notes_sequence = [("C6", 1), ("E6", 1), ("G6", 1), ("rest", 0.5), ("G5", 1), ("C5", 1)]
     buzzer.play(notes_sequence, tempo=120)
+
+
+if __name__ == "__main__":
+    main()
