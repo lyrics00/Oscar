@@ -43,6 +43,7 @@ class QRCodeUnit:
         self.address = address
         self.mux_channel = mux_channel
         self.mux_address = mux_address
+        self._select_channel()
 
     def _select_channel(self):
         """Switch the multiplexer to this unit's channel (one bit per channel in a single byte)."""
@@ -122,7 +123,6 @@ def main():
     parser.add_argument("--poll", type=float, default=0.1, help="seconds between checks for a scanned code")
     parser.add_argument("--debug", action="store_true", help="print the status and mode registers twice a second")
     args = parser.parse_args()
-
     unit = QRCodeUnit(args.bus, args.address, args.mux_channel, args.mux_address)
     try:
         print(f"Found unit at {args.address:#04x}, firmware {unit.firmware_version()}")
