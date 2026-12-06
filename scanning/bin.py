@@ -6,11 +6,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from analysis.barcode_processing import process
-from actuators.led import LED, LEDS
+from actuators.led import LEDS
 from scanning.break_beam import BreakBeamSensor
 from scanning.qrcode_unit import QRCodeUnit
 from actuators.servo import Servo, SERVOS
-from scanning import categories
+from actuators.buzzer import BUZZER
+from scanning import categories 
 
 ITEMS_FILE = Path("data/barcode_items.json")
 LOG_FILE = Path("output/barcode/scans.jsonl")
@@ -82,12 +83,14 @@ def give_feedback(b, record, correct):
         #TODO: Light up the LED (solid green) to indicate that the scan was successful. activate buzzer to indicate that the scan was successful. activate servo to drop item into bin.
         LEDS["success"].on()
         b.servo.activate()  # Activate the servo to drop the item into the bin
+        BUZZER.play_correct_sound()
         time.sleep(SUCCESS_LED_S)
         LEDS["success"].off()
     else:
         print(f"{b.name}: incorrect scan")
         #TODO: Light up the LED (flashing red) to indicate that the scan failed. activate buzzer to indicate that the scan failed. activate servo to drop item into bin.
         LEDS["error"].flashing()
+        BUZZER.play_incorrect_sound()
 
 def correct_answer(record_category, barcode_scanner_category):
     """
@@ -113,7 +116,7 @@ def main():
     servo = SERVOS["right"]
     bin = Bin("trash",
               QRCodeUnit(bus=1, address=0x21, mux_channel=None),  # None = no mux, wired straight to the Pi
-              BreakBeamSensor(pin=17),
+              BreakBeamSensor(pin=16),
               Servo(servo["pin"], servo["min_ticks"], servo["max_ticks"]))
     items = categories.load_items(ITEMS_FILE)
     try:

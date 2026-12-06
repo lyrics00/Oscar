@@ -16,6 +16,7 @@ import argparse
 import os
 import re
 import random
+from barcode import UPCA, EAN13
 
 
 import cv2

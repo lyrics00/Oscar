@@ -10,9 +10,9 @@ import time
 import gpiozero
 
 LED_ARGS = {
-    "status": {"pin": 23},  # Example GPIO pin for the status LED
-    "error": {"pin": 24},  # Example GPIO pin for the error LED
-    "success": {"pin": 25},  # Example GPIO pin for the success LED
+    "status": {"pin": 17}, 
+    "error": {"pin": 24},  
+    "success": {"pin": 22}, # 
 }
 
 class LED:
@@ -41,8 +41,6 @@ class LED:
             time.sleep(interval)  # dark phase, otherwise it looks solid
             duration -= 2 * interval  # one full on+off cycle
 
-LEDS = {name: LED(info["pin"]) for name, info in LED_ARGS.items()}
-
 def main():
     # Reuse the LEDS above: a second LED on the same pin raises GPIOPinInUse
     status_led = LEDS["status"]
@@ -58,6 +56,7 @@ def main():
     for led in (status_led, error_led, success_led):
         led.flashing(duration=2.0, interval=0.25)
 
+LEDS = {name: LED(info["pin"]) for name, info in LED_ARGS.items()}
 
 if __name__ == "__main__":
     main()
