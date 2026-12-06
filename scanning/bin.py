@@ -120,7 +120,7 @@ def main():
     #intialize servo and bin
     servo = SERVOS["right"]
     bin = Bin("trash",
-              QRCodeUnit(bus=1, address=0x21, mux_channel=None),  # None = no mux, wired straight to the Pi
+              QRCodeUnit(bus=1, address=0x21, mux_channel=3), 
               BreakBeamSensor(pin=16),
               Servo(servo["pin"], servo["min_ticks"], servo["max_ticks"]))
     items = categories.load_items(ITEMS_FILE)
