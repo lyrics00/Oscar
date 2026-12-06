@@ -8,16 +8,16 @@ import argparse
 
 from actuators.servo import Servo, SERVOS
 from ui.display import Display, NullDisplay
-from scanning import categories
+from scanning import categories 
 from scanning.bin import Bin, log, wait_until_clear, wait_for_drop, scan_window, give_feedback, correct_answer
 from scanning.break_beam import BreakBeamSensor
 from scanning.qrcode_unit import QRCodeUnit
 from actuators.led import LEDS, LED
 
 bins = [
-    {"name": "trash", "bus": 1, "address": 0x21, "mux_channel": 0, "beam_pin": 22, "servo_pin": 12},
-    {"name": "recycling", "bus": 1, "address": 0x22, "mux_channel": 1, "beam_pin": 27, "servo_pin": 12},
-    {"name": "compost", "bus": 1, "address": 0x23, "mux_channel": 2, "beam_pin": 17, "servo_pin": 13},]
+    {"name": "trash", "bus": 1, "address": 0x21, "mux_channel": 2, "beam_pin": 16, "servo_pin": 12},
+    {"name": "recycling", "bus": 1, "address": 0x22, "mux_channel": 3, "beam_pin": 19, "servo_pin": 12},
+    {"name": "compost", "bus": 1, "address": 0x23, "mux_channel": 7, "beam_pin": 26, "servo_pin": 13},]
 
 
 class OscarPipeline:
