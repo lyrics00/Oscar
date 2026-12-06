@@ -52,8 +52,13 @@ def scan_window(b, items):
     """Scan for up to SCAN_WINDOW_S. Returns a record, or None if no code was read."""
     try:
         LEDS["status"].on()  # Turn on status LED to indicate scanning
-        b.unit.manual_mode()
-        b.unit.start()  # same as pressing the trigger button, held until stop()
+        try:
+            b.unit.manual_mode()
+            b.unit.start()  # same as pressing the trigger button, held until stop()
+        except OSError as e:
+            u = b.unit
+            print(f"{b.name}: scanner didn't answer at {u.address:#04x} on mux channel {u.mux_channel} ({e})")
+            return None
         deadline = time.monotonic() + SCAN_WINDOW_S
         while time.monotonic() < deadline:
             try:
