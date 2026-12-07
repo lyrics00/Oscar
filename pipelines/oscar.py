@@ -21,7 +21,7 @@ bins = [
 
 
 class OscarPipeline:
-    def __init__(self, items_file, log_file, display=None):
+    def __init__(self, items_file, log_file, display=None, test=False):
         self.items = categories.load_items(items_file)
         # One Servo per physical pin, shared by any bins that name the same pin
         servos = {}
@@ -34,13 +34,28 @@ class OscarPipeline:
                          BreakBeamSensor(b["beam_pin"]), servos[b["servo_pin"]]) for b in bins]
         self.log_file = log_file
         self.display = display or NullDisplay()
+        self.test = test
         self._closed = False
+
+    def active_bins(self):
+        """All bins, or in test mode only those whose beam isn't already broken (a disconnected beam reads broken)."""
+        if not self.test:
+            return self.bins
+        active = [b for b in self.bins if not b.beam.is_broken()]
+        skipped = [b.name for b in self.bins if b not in active]
+        if skipped:
+            print(f"test mode: ignoring bins with a beam already broken (disconnected?): {', '.join(skipped)}")
+        return active
 
     def run(self):
         try:
+            active = self.active_bins()
+            if not active:
+                print("no bin has a working beam, nothing to watch")
+                return
             self.display.idle()
             while True:
-                b = wait_for_drop(self.bins)
+                b = wait_for_drop(active)
                 print(f"{b.name}: beam broken, starting scan")
                 self.display.scanning(b.name)
                 record = scan_window(b, self.items)
@@ -70,12 +85,13 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--no-ui", action="store_true", help="run without the screen")
     parser.add_argument("--windowed", action="store_true", help="show the screen in a window instead of full screen")
+    parser.add_argument("--test", action="store_true", help="ignore bins whose beam is already broken at startup (e.g. not connected)")
     args = parser.parse_args()
 
     items_file = "data/barcode_items.json"
     log_file = "output/barcode/scans.jsonl"
     display = NullDisplay() if args.no_ui else Display(fullscreen=not args.windowed, log_file=log_file)
-    pipeline = OscarPipeline(items_file, log_file, display)
+    pipeline = OscarPipeline(items_file, log_file, display, test=args.test)
     display.run(pipeline.run)  # the window runs here, the pipeline in a thread
     pipeline.close()
 
