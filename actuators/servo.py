@@ -25,8 +25,8 @@ def pigpio_factory():
         return PiGPIOFactory()
 
 SERVOS = {
-    "left": {"pin": 13, "min_ticks": 800, "max_ticks": 4550},
-    "right": {"pin": 12, "min_ticks": 800, "max_ticks": 3400}
+    "left": {"pin": 13, "min_ticks": 1300, "max_ticks": 4550},
+    "right": {"pin": 12, "min_ticks": 930, "max_ticks": 4000}
 }
 
 SECONDS_PER_DEGREE = 0.12 / 60 * 2   # 5 V spec, doubled to allow for load
@@ -58,9 +58,9 @@ class Servo:
     def _swing(self):
         try:
             self.set_angle(90)
-            sleep(Servo.travel_time(0, 90))  # Wait for the servo to reach the desired angle
+            sleep(2)  # Wait for the servo to reach the desired angle
             self.set_angle(0)
-            sleep(Servo.travel_time(90, 0))
+            sleep(2)
         finally:
             self._busy.release()
 def main():
