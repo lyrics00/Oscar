@@ -11,7 +11,7 @@ import gpiozero
 
 LED_ARGS = {
     "status": {"pin": 17}, 
-    "error": {"pin": 24},  
+    "error": {"pin": 4},  
     "success": {"pin": 22}, # 
 }
 
