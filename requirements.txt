@@ -2,5 +2,4 @@ opencv-python
 numpy
 smbus2    # Raspberry Pi I2C scanners
 gpiozero  # break-beam sensor; on a Pi 5 also: sudo apt install python3-lgpio
-pigpio     # servo control
-python3-pigpio
+rpi-hardware-pwm  # Pi 5 servo PWM, with dtoverlay=pwm-pio
