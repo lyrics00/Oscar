@@ -8,6 +8,7 @@ Docstring for actuators.servo
 import argparse
 import threading
 from time import sleep
+from rpi_hardware_pwm import HardwarePWM  # imported here so this file still loads off the Pi
 
 TICK_CONVERT = 64 / 125_000_000
 
@@ -31,7 +32,6 @@ SECONDS_PER_DEGREE = 0.12 / 60 * 2   # 5 V spec, doubled to allow for load
 class Servo:
     def __init__(self, pin, min_ticks, max_ticks):
         self.pin = pin
-        from rpi_hardware_pwm import HardwarePWM  # imported here so this file still loads off the Pi
         self.min_pulse = min_ticks * TICK_CONVERT
         self.max_pulse = max_ticks * TICK_CONVERT
         self.pwm = HardwarePWM(pwm_channel=0, hz=50, chip=PWM_CHIP[pin])
