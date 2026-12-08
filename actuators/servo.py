@@ -36,9 +36,7 @@ class Servo:
         self.max_pulse = max_ticks * TICK_CONVERT
         self.pwm = HardwarePWM(pwm_channel=0, hz=50, chip=PWM_CHIP[pin])
         self.pwm.start(0)  # no pulses until the first set_angle
-        self.min_ticks = min_ticks
-        self.max_ticks = max_ticks
-        self._busy = threading.Lock() 
+        self._busy = threading.Lock()
     def set_angle(self, angle):
         angle = max(0, min(180, angle))
         pulse = self.min_pulse + (self.max_pulse - self.min_pulse) * angle / 180
