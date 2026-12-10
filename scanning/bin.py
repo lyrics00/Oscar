@@ -68,7 +68,13 @@ def scan_window(b, items):
                 print(f"{b.name}: read failed ({e})")
                 code = None
             if code:
-                return process(b.name, code, items)
+                if categories.is_barcode(code):
+                    return process(b.name, code.strip(), items)
+                print(f"{b.name}: ignoring invalid code {code!r}")
+                try:
+                    b.unit.start()  # flush it and keep scanning
+                except OSError as e:
+                    print(f"{b.name}: restart failed ({e})")
             time.sleep(POLL_S)
         return None
     finally:
