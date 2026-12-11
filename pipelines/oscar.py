@@ -15,9 +15,9 @@ from scanning.qrcode_unit import QRCodeUnit
 from actuators.led import LEDS, LED
 
 bins = [
-    {"name": "trash", "bus": 1, "address": 0x21, "mux_channel": 3, "beam_pin": 16, "servo_pin": 12},
+    {"name": "trash", "bus": 1, "address": 0x21, "mux_channel": 3, "beam_pin": 26, "servo_pin": 12},
     {"name": "recycling", "bus": 1, "address": 0x21, "mux_channel": 2, "beam_pin": 19, "servo_pin": 12},
-    {"name": "compost", "bus": 1, "address": 0x21, "mux_channel": 7, "beam_pin": 26, "servo_pin": 13},]
+    {"name": "compost", "bus": 1, "address": 0x21, "mux_channel": 7, "beam_pin": 16, "servo_pin": 13},]
 
 
 class OscarPipeline:
