@@ -22,8 +22,8 @@ PWM_CHIP = {12: 0, 13: 1}  # GPIO pin -> N in pwmchipN
 
 
 SERVOS = {
-    "left": {"pin": 13, "min_ticks": 1300, "max_ticks": 4550},
-    "right": {"pin": 12, "min_ticks": 930, "max_ticks": 4000}
+    "left": {"pin": 13, "min_ticks": 850, "max_ticks": 4550},
+    "right": {"pin": 12, "min_ticks": 850, "max_ticks": 3500}
 }
 
 SECONDS_PER_DEGREE = 0.12 / 60 * 2   # 5 V spec, doubled to allow for load

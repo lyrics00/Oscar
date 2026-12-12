@@ -13,6 +13,21 @@ Sorts dropped items into trash, recycling or compost by scanning their barcodes 
 | `barcode_data/` | sample barcode photos in `input/`, rendered results in `output/` |
 | `cloud/`, `server/`, `client/` | kept for the cloud deployment; the code itself lives on the `cloud` branch |
 
+## Raspberry Pi setup
+
+On a Raspberry Pi 5, install the system libraries needed to build `lgpio`,
+then install the project requirements into your existing virtual environment.
+`python3-lgpio` is the Debian package name; `lgpio` is the PyPI package name
+used in `requirements.txt`.
+
+```
+sudo apt install python3-dev swig liblgpio-dev
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+This keeps the GPIO backend inside the isolated `.venv`; no new environment
+or system-site-package access is needed.
+
 ## Running
 
 ```
