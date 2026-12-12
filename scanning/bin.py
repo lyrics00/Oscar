@@ -20,7 +20,7 @@ BEAM_POLL_S = 0.005
 COOLDOWN_S = 0.5  # pause after the beam clears, so flicker doesn't start another scan
 SUCCESS_LED_S = 1.0  # how long the green LED stays lit after a correct scan
 SCAN_WINDOW_S = 2.0  # how long a scanner stays on after its beam breaks
-
+MAX_OPEN_S = 30  # never hold the gate open longer than this, e.g. if a beam is stuck
 
 @dataclass
 class Bin:
@@ -68,7 +68,13 @@ def scan_window(b, items):
                 print(f"{b.name}: read failed ({e})")
                 code = None
             if code:
-                return process(b.name, code, items)
+                if categories.is_barcode(code):
+                    return process(b.name, code.strip(), items)
+                print(f"{b.name}: ignoring invalid code {code!r}")
+                try:
+                    b.unit.start()  # flush it and keep scanning
+                except OSError as e:
+                    print(f"{b.name}: restart failed ({e})")
             time.sleep(POLL_S)
         return None
     finally:
@@ -82,19 +88,17 @@ def scan_window(b, items):
 def give_feedback(b, record, correct):
     if record is None:
         print(f"{b.name}: no code read during scan window")
-        #TODO: Handle the case where code is not read. Prompt user to move card to adjust barcode. Light up the LED (Flashing status) to indicate that the scan failed.
         LEDS["status"].flashing()
     elif correct:
         print(f"{b.name}: correct scan")
-        #TODO: Light up the LED (solid green) to indicate that the scan was successful. activate buzzer to indicate that the scan was successful. activate servo to drop item into bin.
+        #
         LEDS["success"].on()
-        b.servo.activate()  # Activate the servo to drop the item into the bin
+        b.servo.activate(hold=b.buzzer._is_)  # Open the gate to drop the item into the bin
         BUZZER.play_correct_sound()
         time.sleep(SUCCESS_LED_S)
         LEDS["success"].off()
     else:
         print(f"{b.name}: incorrect scan")
-        #TODO: Light up the LED (flashing red) to indicate that the scan failed. activate buzzer to indicate that the scan failed. activate servo to drop item into bin.
         LEDS["error"].flashing()
         BUZZER.play_incorrect_sound()
 

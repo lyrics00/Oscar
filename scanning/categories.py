@@ -11,6 +11,15 @@ def normalize(barcode):
     return barcode.strip().lstrip("0")
 
 
+def is_barcode(code):
+    """True for an EAN-8, UPC-A or EAN-13 with a correct check digit. Rejects scanner noise."""
+    code = code.strip()
+    if not (code.isascii() and code.isdigit() and len(code) in (8, 12, 13)):
+        return False
+    total = sum(int(d) * (1 if i % 2 else 3) for i, d in enumerate(reversed(code[:-1])))
+    return (10 - total % 10) % 10 == int(code[-1])
+
+
 def _no_duplicate_keys(pairs):
     keys = [key for key, _ in pairs]
     repeated = sorted({key for key in keys if keys.count(key) > 1})

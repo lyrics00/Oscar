@@ -13,15 +13,20 @@ import queue
 import threading
 from pathlib import Path
 
+from PIL import Image, ImageTk
+
 from ui import stats
 
 POLL_MS = 50
 LOG_FILE = Path("output/barcode/scans.jsonl")
 HISTORY_ROWS = 100
+ROTUNDA = Path(__file__).resolve().parent.parent / "data" / "rotunda.jpeg"
+IDLE_AFTER_MS = 5000  # a result stays up this long, then the screen goes back to idle
+UVA_BLUE, UVA_ORANGE = "#232D4B", "#E57200"
 
-# live state -> (background, text colour, big symbol)
+# live state -> (background, text colour, big symbol; None = the Rotunda picture)
 THEMES = {
-    "idle":      ("#1e293b", "#f1f5f9", "♻"),
+    "idle":      (UVA_BLUE, UVA_ORANGE, None),
     "scanning":  ("#1d4ed8", "#ffffff", "…"),
     "correct":   ("#15803d", "#ffffff", "✓"),
     "incorrect": ("#b91c1c", "#ffffff", "✗"),
@@ -29,9 +34,10 @@ THEMES = {
     "no_scan":   ("#b45309", "#ffffff", "!"),
 }
 PAGE_BG, CARD_BG, TEXT, MUTED = "#0f172a", "#1e293b", "#f1f5f9", "#94a3b8"
-GOOD, BAD, WARN, ACCENT = "#22c55e", "#ef4444", "#f59e0b", "#38bdf8"
+GOOD, BAD, WARN, ACCENT = "#22c55e", "#ef4444", "#f59e0b", UVA_ORANGE
 RESULT_COLOURS = {"correct": GOOD, "incorrect": BAD, "unknown": WARN}
 SCREENS = ("Live", "Stats", "History")
+IDLE = ("idle", "OSCAR", "Drop the trash into the correct bin!")
 
 
 def describe(bin_name, record, correct):
@@ -76,7 +82,7 @@ class Display:
 
         self.current = None
         self.go("Live")
-        self._apply("idle", "Drop an item", "Barcode facing the scanner")
+        self._apply(*IDLE)
         self.root.after(POLL_MS, self._poll)
 
     # ---- navigation ----
@@ -123,13 +129,47 @@ class Display:
         self.symbol.pack(expand=True, pady=(30, 0))
         self.title.pack()
         self.detail.pack(expand=True, pady=(10, 30))
-        self.live.bind("<Configure>", lambda e: self.detail.config(wraplength=max(200, e.width - 80)))
+        self.live.bind("<Configure>", self._on_live_resize)
+        self.state = None
+        self._idle_timer = None
+        self._rotunda_size = 0
+        self._rotunda_source = Image.open(ROTUNDA).convert("RGB")
+        self._set_rotunda(300)  # until the window reports its real size
+
+    def _on_live_resize(self, e):
+        self.detail.config(wraplength=max(200, e.width - 80))
+        self._set_rotunda(min(e.height * 0.4, e.width * 0.5))  # leaves room for the title and detail
+
+    def _set_rotunda(self, size):
+        """Scale the picture to fit inside a size x size square, keeping its proportions."""
+        size = int(size)
+        if size < 60 or size == self._rotunda_size:
+            return
+        self._rotunda_size = size
+        picture = self._rotunda_source.copy()
+        picture.thumbnail((size, size), Image.LANCZOS)
+        self._rotunda = ImageTk.PhotoImage(picture)  # kept on self: tk drops an image nothing refers to
+        if self.state == "idle":
+            self.symbol.config(image=self._rotunda)
 
     def _apply(self, state, title, detail):
         bg, fg, symbol = THEMES[state]
+        self.state = state
         self.live.config(bg=bg)
-        for label, text in ((self.symbol, symbol), (self.title, title), (self.detail, detail)):
-            label.config(text=text, bg=bg, fg=fg)
+        if symbol is None:
+            self.symbol.config(image=self._rotunda, text="")
+        else:
+            self.symbol.config(image="", text=symbol)
+        for label, text in ((self.title, title), (self.detail, detail)):
+            label.config(text=text)
+        for label in (self.symbol, self.title, self.detail):
+            label.config(bg=bg, fg=fg)
+
+        if self._idle_timer:  # a new state replaces any countdown to idle
+            self.root.after_cancel(self._idle_timer)
+            self._idle_timer = None
+        if state not in ("idle", "scanning"):
+            self._idle_timer = self.root.after(IDLE_AFTER_MS, lambda: self._apply(*IDLE))
 
     # ---- stats ----
 
@@ -265,7 +305,7 @@ class Display:
         self._events.put(("show", state, title, detail))
 
     def idle(self):
-        self.show("idle", "Drop an item", "Barcode facing the scanner")
+        self.show(*IDLE)
 
     def scanning(self, bin_name):
         self.show("scanning", "Scanning…", f"Item detected in {bin_name}")

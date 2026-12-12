@@ -3,4 +3,5 @@ numpy
 smbus2    # Raspberry Pi I2C scanners
 gpiozero  # break-beam sensor and LEDs
 rpi-hardware-pwm  # Pi 5 servo PWM, with dtoverlay=pwm-pio
+pillow  
 lgpio # sudo apt install python3-dev swig liblgpio-dev
