@@ -93,7 +93,7 @@ def give_feedback(b, record, correct):
         print(f"{b.name}: correct scan")
         #
         LEDS["success"].on()
-        b.servo.activate(hold=b.buzzer._is_)  # Open the gate to drop the item into the bin
+        b.servo.activate(hold=b.beam.is_broken)  # Open the gate to drop the item into the bin
         BUZZER.play_correct_sound()
         time.sleep(SUCCESS_LED_S)
         LEDS["success"].off()

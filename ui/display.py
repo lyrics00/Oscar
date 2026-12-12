@@ -37,7 +37,7 @@ PAGE_BG, CARD_BG, TEXT, MUTED = "#0f172a", "#1e293b", "#f1f5f9", "#94a3b8"
 GOOD, BAD, WARN, ACCENT = "#22c55e", "#ef4444", "#f59e0b", UVA_ORANGE
 RESULT_COLOURS = {"correct": GOOD, "incorrect": BAD, "unknown": WARN}
 SCREENS = ("Live", "Stats", "History")
-IDLE = ("idle", "OSCAR", "Drop the trash into the correct bin!")
+IDLE = ("idle", "OSCAR", "Drop the card into the correct bin!")
 
 
 def describe(bin_name, record, correct):
