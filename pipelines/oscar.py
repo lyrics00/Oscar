@@ -5,6 +5,11 @@ Full pipeline for the Oscar project, combining barcode scanning and other proces
 '''
 
 import argparse
+import sys
+import time
+import traceback
+from datetime import datetime
+from pathlib import Path
 
 from actuators.servo import Servo, SERVOS
 from ui.display import Display, NullDisplay
@@ -13,6 +18,8 @@ from scanning.bin import Bin, log, wait_until_clear, wait_for_drop, scan_window,
 from scanning.break_beam import BreakBeamSensor
 from scanning.qrcode_unit import QRCodeUnit
 from actuators.led import LEDS, LED
+
+ERROR_LOG = Path("output/oscar_errors.log")
 
 bins = [
     {"name": "compost", "bus": 1, "address": 0x21, "mux_channel": 3, "beam_pin": 26, "servo_pin": 12},
@@ -56,21 +63,41 @@ class OscarPipeline:
             self.display.idle()
             while True:
                 b = wait_for_drop(active)
-                print(f"{b.name}: beam broken, starting scan")
-                self.display.scanning(b.name)
-                record = scan_window(b, self.items)
-                correct = record is not None and correct_answer(record["category"], b.name)
-                self.display.result(b.name, record, correct)
-                give_feedback(b, record, correct)
-                if record:
-                    print(f"{b.name}: {record['name']} ({record['barcode']}) -> {record['category']}")
-                    log(record)
-                wait_until_clear(b)
-                self.display.idle()
+                try:
+                    self.handle_drop(b)
+                except Exception:  # one bad scan shouldn't end the pipeline
+                    self.report_error(b)
         except KeyboardInterrupt:
             pass
+        except Exception:  # outside a scan (a beam read, say): log it, then stop
+            self.report_error(None)
+            raise
         finally:
             self.close()
+
+    def handle_drop(self, b):
+        print(f"{b.name}: beam broken, starting scan")
+        self.display.scanning(b.name)
+        record = scan_window(b, self.items)
+        correct = record is not None and correct_answer(record["category"], b.name)
+        self.display.result(b.name, record, correct)
+        give_feedback(b, record, correct)
+        if record:
+            print(f"{b.name}: {record['name']} ({record['barcode']}) -> {record['category']}")
+            log(record)
+        wait_until_clear(b)
+        self.display.idle()
+
+    def report_error(self, b):
+        """Print the traceback and append it to ERROR_LOG. After a failed scan, pause and reset the screen."""
+        text = f"--- {datetime.now().isoformat(timespec='seconds')} bin {b.name if b else '-'}\n{traceback.format_exc()}"
+        print(text, file=sys.stderr)
+        ERROR_LOG.parent.mkdir(parents=True, exist_ok=True)
+        with open(ERROR_LOG, "a") as f:
+            f.write(text)
+        if b is not None:
+            time.sleep(1)  # so a repeating fault doesn't spin
+            self.display.idle()
 
     def close(self):
         if self._closed:  # the window closing and run() ending can both get here
