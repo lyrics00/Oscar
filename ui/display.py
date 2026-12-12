@@ -314,13 +314,18 @@ class Display:
         self._events.put(("scan", record))
         self.show(*describe(bin_name, record, correct))
 
-    def run(self, worker):
+    def run(self, worker, stop_worker=None):
         """Run worker() in a thread and the window in this one. Returns when the window closes."""
-        threading.Thread(target=worker, daemon=True).start()
+        worker_thread = threading.Thread(target=worker, daemon=True)
+        worker_thread.start()
         try:
             self.root.mainloop()
         except KeyboardInterrupt:
             pass
+        finally:
+            if stop_worker is not None:
+                stop_worker()
+            worker_thread.join()
 
 
 class NullDisplay:
@@ -328,7 +333,12 @@ class NullDisplay:
     def idle(self): pass
     def scanning(self, bin_name): pass
     def result(self, bin_name, record, correct): pass
-    def run(self, worker): worker()
+    def run(self, worker, stop_worker=None):
+        try:
+            worker()
+        finally:
+            if stop_worker is not None:
+                stop_worker()
 
 
 def main():

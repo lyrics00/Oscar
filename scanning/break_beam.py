@@ -31,6 +31,10 @@ class BreakBeamSensor:
         """True while something is blocking the beam."""
         pin_is_low = self.input.is_active  # with pull_up=True, "active" means the pin is low
         return pin_is_low == self.broken_when_low
+
+    def close(self):
+        self.input.close()
+
     def cooldown(self):
         """Wait a bit to avoid double-counting the same item."""
         time.sleep(TIME_OUT)

@@ -29,24 +29,32 @@ class Bin:
     beam: BreakBeamSensor
     servo: Servo
 
-def wait_for_drop(bins):
+def wait_for_drop(bins, stop_event=None):
     """Block until a beam breaks and return that bin. A beam that is already broken doesn't count."""
+    if stop_event is not None and stop_event.is_set():
+        return None
     stuck = [b.name for b in bins if b.beam.is_broken()]
     if stuck:
         print(f"already broken, waiting for it to clear: {', '.join(stuck)}")
-        while any(b.beam.is_broken() for b in bins):
+        while (stop_event is None or not stop_event.is_set()) and any(
+            b.beam.is_broken() for b in bins
+        ):
             time.sleep(BEAM_POLL_S)
-    while True:
+    if stop_event is not None and stop_event.is_set():
+        return None
+    while stop_event is None or not stop_event.is_set():
         for b in bins:
             if b.beam.is_broken():
                 return b
         time.sleep(BEAM_POLL_S)
+    return None
 
 
-def wait_until_clear(b):
-    while b.beam.is_broken():
+def wait_until_clear(b, stop_event=None):
+    while (stop_event is None or not stop_event.is_set()) and b.beam.is_broken():
         time.sleep(BEAM_POLL_S)
-    time.sleep(COOLDOWN_S)
+    if stop_event is None or not stop_event.is_set():
+        time.sleep(COOLDOWN_S)
 
 
 def scan_window(b, items):

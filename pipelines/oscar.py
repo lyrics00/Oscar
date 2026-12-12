@@ -6,6 +6,7 @@ Full pipeline for the Oscar project, combining barcode scanning and other proces
 
 import argparse
 import sys
+import threading
 import time
 import traceback
 from datetime import datetime
@@ -23,7 +24,7 @@ ERROR_LOG = Path("output/oscar_errors.log")
 
 bins = [
     {"name": "compost", "bus": 1, "address": 0x21, "mux_channel": 3, "beam_pin": 26, "servo_pin": 12},
-    {"name": "recycling", "bus": 1, "address": 0x21, "mux_channel": 2, "beam_pin": 19, "servo_pin": 12},
+    {"name": "recycling", "bus": 1, "address": 0x21, "mux_channel": 2, "beam_pin": 19, "servo_pin": 13},
     {"name": "trash", "bus": 1, "address": 0x21, "mux_channel": 7, "beam_pin": 16, "servo_pin": 13},]
 
 
@@ -43,6 +44,7 @@ class OscarPipeline:
         self.display = display or NullDisplay()
         self.test = test
         self._closed = False
+        self._stop_event = threading.Event()
 
     def active_bins(self):
         """All bins, or in test mode only those whose beam isn't already broken (a disconnected beam reads broken)."""
@@ -61,8 +63,10 @@ class OscarPipeline:
                 print("no bin has a working beam, nothing to watch")
                 return
             self.display.idle()
-            while True:
-                b = wait_for_drop(active)
+            while not self._stop_event.is_set():
+                b = wait_for_drop(active, self._stop_event)
+                if b is None:
+                    break
                 try:
                     self.handle_drop(b)
                 except Exception:  # one bad scan shouldn't end the pipeline
@@ -75,17 +79,22 @@ class OscarPipeline:
         finally:
             self.close()
 
+    def request_stop(self):
+        self._stop_event.set()
+
     def handle_drop(self, b):
         print(f"{b.name}: beam broken, starting scan")
         self.display.scanning(b.name)
         record = scan_window(b, self.items)
+        if self._stop_event.is_set():
+            return
         correct = record is not None and correct_answer(record["category"], b.name)
         self.display.result(b.name, record, correct)
         give_feedback(b, record, correct)
         if record:
             print(f"{b.name}: {record['name']} ({record['barcode']}) -> {record['category']}")
             log(record)
-        wait_until_clear(b)
+        wait_until_clear(b, self._stop_event)
         self.display.idle()
 
     def report_error(self, b):
@@ -105,6 +114,7 @@ class OscarPipeline:
         self._closed = True
         for b in self.bins:
             b.unit.close()
+            b.beam.close()
         for servo in self.servos:
             servo.close()
 
@@ -119,7 +129,7 @@ def main():
     log_file = "output/barcode/scans.jsonl"
     display = NullDisplay() if args.no_ui else Display(fullscreen=not args.windowed, log_file=log_file)
     pipeline = OscarPipeline(items_file, log_file, display, test=args.test)
-    display.run(pipeline.run)  # the window runs here, the pipeline in a thread
+    display.run(pipeline.run, pipeline.request_stop)  # stop and join the worker before closing its devices
     pipeline.close()
 
 if __name__ == "__main__":
