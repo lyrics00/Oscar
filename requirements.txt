@@ -3,3 +3,4 @@ numpy
 smbus2    # Raspberry Pi I2C scanners
 gpiozero  # break-beam sensor; on a Pi 5 also: sudo apt install python3-lgpio
 rpi-hardware-pwm  # Pi 5 servo PWM, with dtoverlay=pwm-pio
+pillow  # the Rotunda picture on the welcome screen (Pi: sudo apt install python3-pil python3-pil.imagetk)
